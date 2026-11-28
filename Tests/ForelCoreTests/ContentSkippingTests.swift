@@ -49,14 +49,16 @@ import Foundation
         let file = try textFile(dir, "notes.txt", "IPTU 2026")
         let result = RuleEngine.run(path: file, depth: 0, rules: [pdfOnlyContentsRule], batchId: "b")
         #expect(result.matched.isEmpty)
-        #expect(ContentExtractor.ExtractionCache.lookup(try cacheKey(file)) == nil)
+        let key = try cacheKey(file)
+        #expect(ContentExtractor.ExtractionCache.lookup(key) == nil)
     }
 
     @Test func dryRunDoesNotReadContentsWhenExtensionRulesTheFileOut() throws {
         let dir = TempDir()
         let file = try textFile(dir, "notes.txt", "IPTU 2026")
         #expect(RuleEngine.previewFile(path: file, depth: 0, rules: [pdfOnlyContentsRule]) == nil)
-        #expect(ContentExtractor.ExtractionCache.lookup(try cacheKey(file)) == nil)
+        let key = try cacheKey(file)
+        #expect(ContentExtractor.ExtractionCache.lookup(key) == nil)
     }
 
     @Test func dryRunStillReportsEveryConditionForMatchingRules() throws {
@@ -95,7 +97,8 @@ import Foundation
         ], actions: [makeAction(.addTag, .object([ActionParam.tags: .stringArray(["x"])]))])
         #expect(RuleEngine.run(path: file, depth: 0, rules: [rule], batchId: "b").matched.isEmpty)
         #expect(RuleEngine.previewFile(path: file, depth: 0, rules: [rule]) == nil)
-        #expect(ContentExtractor.ExtractionCache.lookup(try cacheKey(file)) == nil)
+        let key = try cacheKey(file)
+        #expect(ContentExtractor.ExtractionCache.lookup(key) == nil)
     }
 
     @Test func contentsRuleWithoutTypeFilterStillMatchesTextFiles() throws {
