@@ -282,6 +282,13 @@ public enum RuleEngine {
                 let rule = rules[ruleIndex]
                 guard !blockedRuleIds.contains(rule.id) else { continue }
                 guard rule.enabled, ruleInScope(rule, depth: currentDepth) else { continue }
+                // Unless the caller wants to see why rules failed, decide the
+                // match the way `run` does first — cheapest conditions first,
+                // stopping as soon as the answer is known — so a file the
+                // rule can't match (say, a photo for a rule that also needs
+                // “Extension is pdf”) is never opened for its contents. Only
+                // rules that match go on to the full per-condition breakdown.
+                if !includeNonMatches, !ruleMatches(rule, path: currentPath, depth: currentDepth) { continue }
                 let conditions = conditionPreviews(rule, path: currentPath)
                 if !hasNoConditions(rule) {
                     var matchedById: [String: Bool] = [:]
@@ -460,10 +467,23 @@ public enum RuleEngine {
         guard ruleInScope(rule, depth: depth) else { return false }
         if hasNoConditions(rule) { return true }
 
-        let groupResults = rule.conditionGroups.map { group in
+        // Groups are combined lazily too, cheapest group first, so a group
+        // that only checks the file type can rule a file out before another
+        // group reads its contents.
+        let groups = rule.conditionGroups.sorted { groupCost($0) < groupCost($1) }
+        let groupMatches = { (group: ConditionGroup) in
             conditionsMatch(group.conditions, group.match, path: path)
         }
-        return conditionResultsMatch(groupResults, rule.conditionMatch)
+        switch rule.conditionMatch {
+        case .all: return groups.allSatisfy(groupMatches)
+        case .any: return groups.contains(where: groupMatches)
+        case .none: return groups.allSatisfy { !groupMatches($0) }
+        }
+    }
+
+    /// A group costs as much as its most expensive condition.
+    private static func groupCost(_ group: ConditionGroup) -> Int {
+        group.conditions.map { evaluationCost($0.kind) }.max() ?? 0
     }
 
     /// Relative cost of evaluating a condition, used only to order evaluation so

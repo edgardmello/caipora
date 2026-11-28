@@ -42,6 +42,9 @@ public struct RuleDiagnostic: Sendable, Identifiable, Equatable {
         case noConditions
         /// The watched folder doesn't exist on disk.
         case folderMissing
+        /// The rule reads every file's contents (and runs text recognition
+        /// on every image) because nothing limits it to a file type first.
+        case readsEveryFile
         /// The rule still has its default name.
         case untitled
     }
@@ -222,6 +225,14 @@ public enum RuleDiagnostics {
                 }
             }
 
+            if readsEveryFilesContents(rule) {
+                diagnostics.append(RuleDiagnostic(
+                    kind: .readsEveryFile, severity: .note, folderId: folder.id, ruleIds: [rule.id],
+                    title: "“\(rule.name)” reads every file in the folder",
+                    message: "It checks what files say but not what type they are, so Forel opens every file to read it, and runs text recognition on every image. In a large folder that makes Run Now and Dry Run slow. If the rule is only meant for some files, add a condition such as “Extension is pdf”: Forel checks it first and skips everything else without opening it."
+                ))
+            }
+
             for action in rule.actions {
                 guard let subfolder = datedSubfolder(action, folder: folder) else { continue }
                 let movers = enabled.filter { takesFileAway($0) && $0.id != rule.id }
@@ -238,6 +249,33 @@ public enum RuleDiagnostics {
             }
         }
         return diagnostics
+    }
+
+    /// True when the rule must read a file's contents to decide on it, and
+    /// none of its conditions picks out a file type first — so every file in
+    /// the folder (photos and videos included) gets opened, OCR'd or parsed.
+    /// Only `all`-style rules are considered: with “any”, a type condition
+    /// doesn't stop the contents check from running on other files.
+    static func readsEveryFilesContents(_ rule: Rule) -> Bool {
+        let readsContents: Set<ConditionKind> = [.contents, .aiClassification]
+        let narrowsType: Set<ConditionKind> = [.extension_, .kind, .name]
+        let positive: Set<Operator> = [.is, .contains, .startsWith, .endsWith, .matchesRegex]
+
+        func groupNarrows(_ group: ConditionGroup) -> Bool {
+            (group.match == .all || group.conditions.count == 1) && group.conditions.contains {
+                narrowsType.contains($0.kind) && positive.contains($0.operator)
+            }
+        }
+
+        let groups = rule.conditionGroups.filter { !$0.conditions.isEmpty }
+        let readingGroups = groups.filter { group in
+            group.conditions.contains { readsContents.contains($0.kind) }
+        }
+        guard !readingGroups.isEmpty else { return false }
+        // Another group of an “all” rule that narrows the type is checked
+        // first and short-circuits too.
+        if rule.conditionMatch == .all, groups.contains(where: groupNarrows) { return false }
+        return readingGroups.contains { !groupNarrows($0) }
     }
 
     /// A move/sort action whose destination is a date-stamped folder inside

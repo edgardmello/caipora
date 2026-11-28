@@ -117,8 +117,64 @@ public enum ContentExtractor {
     /// extension. Always returns a result; unsupported or empty files yield
     /// `text: nil` with `strategy: .none`.
     public static func extract(path: String) -> ContentExtraction {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: path)
+        let size = (attrs?[.size] as? UInt64) ?? 0
+        guard let modified = attrs?[.modificationDate] as? Date else {
+            return extractUncached(path: path, size: size)
+        }
+        let key = CacheKey(path: path, size: size, modified: modified)
+        if let cached = ExtractionCache.lookup(key) { return cached }
+        let result = extractUncached(path: path, size: size)
+        ExtractionCache.store(result, for: key)
+        return result
+    }
+
+    /// Identifies one version of a file: a rename, a write or a change in
+    /// size gives a new key, so a cached result never outlives its content.
+    struct CacheKey: Hashable {
+        let path: String
+        let size: UInt64
+        let modified: Date
+    }
+
+    /// The last few extractions. A run asks for the same file's text more
+    /// than once — each rule with a Contents condition, then again for the
+    /// named captures its actions use, and Dry Run once more for its detail
+    /// line — and PDF text, OCR and zip parsing are by far the slowest part
+    /// of a run, so each file is read once per version.
+    enum ExtractionCache {
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var entries: [CacheKey: ContentExtraction] = [:]
+        nonisolated(unsafe) private static var order: [CacheKey] = []
+        static let maxEntries = 32
+        /// Very large plain-text files are cheap to re-read and costly to keep.
+        static let maxCachedCharacters = 2_000_000
+
+        static func lookup(_ key: CacheKey) -> ContentExtraction? {
+            lock.lock(); defer { lock.unlock() }
+            return entries[key]
+        }
+
+        static func store(_ result: ContentExtraction, for key: CacheKey) {
+            if let text = result.text, text.utf16.count > maxCachedCharacters { return }
+            lock.lock(); defer { lock.unlock() }
+            if entries.updateValue(result, forKey: key) == nil {
+                order.append(key)
+            }
+            while order.count > maxEntries {
+                entries.removeValue(forKey: order.removeFirst())
+            }
+        }
+
+        static func removeAll() {
+            lock.lock(); defer { lock.unlock() }
+            entries.removeAll()
+            order.removeAll()
+        }
+    }
+
+    private static func extractUncached(path: String, size: UInt64) -> ContentExtraction {
         let ext = (path as NSString).pathExtension.lowercased()
-        let size = fileSize(path)
 
         if plainTextExtensions.contains(ext) {
             return extractPlainText(path: path, size: size)
@@ -165,12 +221,28 @@ public enum ContentExtractor {
         if size > plainTextMaxBytes {
             return ContentExtraction(text: nil, strategy: .none, message: "File exceeds the 100 MB text limit.")
         }
+        // Videos, archives, disk images and other binaries almost always
+        // have a NUL byte near the start. Checking the first few KB first
+        // turns them away without reading the whole file into memory; the
+        // result is the same as the full check below.
+        if startsWithBinaryData(path: path) {
+            return ContentExtraction(text: nil, strategy: .none, message: "Unsupported file type.")
+        }
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
               !data.contains(0x00),
               let text = String(data: data, encoding: .utf8) else {
             return ContentExtraction(text: nil, strategy: .none, message: "Unsupported file type.")
         }
         return ContentExtraction(text: text, strategy: .plainText)
+    }
+
+    /// True when the file's first bytes contain a NUL byte. False when the
+    /// head can't be read, so the full read decides.
+    static func startsWithBinaryData(path: String, sniffBytes: Int = 8_192) -> Bool {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? handle.close() }
+        guard let head = try? handle.read(upToCount: sniffBytes) else { return false }
+        return head.contains(0x00)
     }
 
     // MARK: - Spotlight fallback

@@ -3,6 +3,15 @@
 All notable changes to Forel are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Run Now, Dry Run and the folder watcher no longer open a file to read its contents when a cheaper condition of the rule, such as “Extension is pdf”, already rules it out — including when that condition sits in a separate condition group. In large folders with few matching files this makes runs much faster.
+- A file's contents are read once per run even when several rules (or a rule's rename tokens) need them, instead of once for each.
+- Videos, archives and other binary files with an unrecognized extension are turned away after reading their first few kilobytes instead of the whole file.
+- Check Rules now points out rules that read the contents of every file in the folder (running text recognition on every image) because no condition limits them to a file type, and suggests adding one such as “Extension is pdf”.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
