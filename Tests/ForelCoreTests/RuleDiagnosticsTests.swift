@@ -184,3 +184,50 @@ import Foundation
         #expect(result.winnerRuleId == pdfs.id)
     }
 }
+
+@Suite struct ReadsEveryFileDiagnosticTests {
+    private let tag = makeAction(.addTag, .object([ActionParam.tags: .stringArray(["IPTU"])]))
+
+    private func diagnostics(_ rules: [Rule]) -> [RuleDiagnostic] {
+        RuleDiagnostics.analyze(
+            folders: [WatchedFolder(id: "folder", path: "/tmp/Imoveis")],
+            rulesByFolder: ["folder": rules],
+            folderExists: { _ in true }
+        ).filter { $0.kind == .readsEveryFile }
+    }
+
+    @Test func flagsContentsRuleWithoutTypeCondition() {
+        let rule = makeRule(name: "IPTU", conditions: [makeCondition(.contents, .matchesRegex, "(?i)IPTU")], actions: [tag])
+        #expect(diagnostics([rule]).map(\.ruleIds) == [[rule.id]])
+    }
+
+    @Test func quietWhenAnExtensionNarrowsIt() {
+        let rule = makeRule(name: "IPTU", conditions: [
+            makeCondition(.contents, .matchesRegex, "(?i)IPTU"),
+            makeCondition(.extension_, .is, "pdf"),
+        ], actions: [tag])
+        #expect(diagnostics([rule]).isEmpty)
+    }
+
+    @Test func quietForDisabledRulesAndRulesThatDontReadContents() {
+        let off = makeRule(name: "Off", enabled: false, conditions: [makeCondition(.contents, .contains, "x")], actions: [tag])
+        let byName = makeRule(name: "Name", conditions: [makeCondition(.name, .contains, "IPTU")], actions: [tag])
+        #expect(diagnostics([off, byName]).isEmpty)
+    }
+
+    @Test func stillFlagsWhenTheTypeIsOnlyAnAlternative() {
+        let rule = makeRule(name: "Any", conditionMatch: .any, conditions: [
+            makeCondition(.contents, .contains, "IPTU"),
+            makeCondition(.extension_, .is, "pdf"),
+        ], actions: [tag])
+        #expect(diagnostics([rule]).count == 1)
+    }
+
+    @Test func typeGroupBesideContentsGroupCounts() {
+        let rule = makeRule(name: "Groups", conditionMatch: .all, conditionGroups: [
+            ConditionGroup(match: .any, conditions: [makeCondition(.contents, .contains, "IPTU")]),
+            ConditionGroup(match: .any, conditions: [makeCondition(.extension_, .is, "pdf")]),
+        ], actions: [tag])
+        #expect(diagnostics([rule]).isEmpty)
+    }
+}
