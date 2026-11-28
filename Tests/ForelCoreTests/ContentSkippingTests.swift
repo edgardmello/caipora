@@ -71,7 +71,7 @@ import Foundation
         let preview = try #require(RuleEngine.previewFile(path: file, depth: 0, rules: [rule]))
         let conditions = try #require(preview.rules.first?.conditions)
         #expect(conditions.count == 2)
-        #expect(conditions.allSatisfy(\.matched))
+        #expect(conditions.allSatisfy { $0.matched })
         #expect(RuleEngine.run(path: file, depth: 0, rules: [rule], batchId: "b").matched == ["IPTU"])
     }
 
