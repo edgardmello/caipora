@@ -10,6 +10,8 @@ All notable changes to Forel are documented here. Format loosely follows
 - Forel now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
 - Forel now requires macOS 26 Tahoe or later.
 - Forel's interface now uses the macOS fonts and colours throughout, so it follows the system appearance, accent colour and Increase Contrast setting. The accent colour setting defaults to System; the eight presets remain available.
+- The main window now has a native macOS sidebar and toolbar. Activity and the watched folders live in the sidebar — drag to reorder, right-click to turn watching on or off, show in Finder or remove, and Add Folder… sits at the end of the list — while a folder's actions (New Rule, Run Now, Dry Run, Organize, Import/Export) and the rule filter are in the window toolbar. The window title shows the selected folder, Forel reopens on the folder you last selected, and View ▸ Show Sidebar (⌃⌘S) hides the sidebar.
+- New Rule has a keyboard shortcut (⌘N), and a folder whose watching is turned off is dimmed in the sidebar and says so above its rules, with a button to turn it back on.
 
 ## [1.4.0] - 2026-11-28
 

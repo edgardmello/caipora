@@ -16,211 +16,79 @@
 
 import SwiftUI
 import ForelCore
-import UniformTypeIdentifiers
+
+/// What the sidebar selects: the Activity screen, or one watched folder.
+/// `AppModel.sidebarSelection` maps it to `detailRoute` + `selectedFolderId`.
+enum SidebarSelection: Hashable {
+    case activity
+    case folder(String)
+}
 
 struct SidebarView: View {
     @EnvironmentObject var model: AppModel
-    @State private var draggedFolderId: String?
-    @State private var insertionIndex: Int?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ViewHeader(title: "Forel", subtitle: "File automation") {
-                StatusBadge(active: !model.paused)
+        List(selection: $model.sidebarSelection) {
+            Section {
+                Label("Activity", systemImage: "clock.arrow.circlepath")
+                    .tag(SidebarSelection.activity)
             }
 
-            ForelCard {
-                ToggleRow(
-                    title: "Watching",
-                    subtitle: localized(model.paused ? "Paused — new files are ignored" : "Rules run automatically"),
-                    isOn: watchingBinding
-                )
-            }
-
-            HStack {
-                SectionLabel(title: "Watched Folders")
-                Spacer()
-                Button(action: addFolder) {
-                    Image(systemName: "plus")
+            Section("Watched Folders") {
+                ForEach(model.folders, id: \.id) { folder in
+                    folderRow(folder)
+                        .tag(SidebarSelection.folder(folder.id))
                 }
-                .buttonStyle(.bordered)
+                .onMove(perform: moveFolders)
+
+                Button(action: addFolder) {
+                    Label("Add Folder…", systemImage: "plus")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
                 .help("Add a folder to watch")
             }
-
-            if model.folders.isEmpty {
-                emptyState
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(Array(model.folders.enumerated()), id: \.element.id) { index, folder in
-                            folderDropTarget(index)
-
-                            folderCard(folder)
-                                .opacity(draggedFolderId == folder.id ? 0.55 : 1)
-                                .onDrag {
-                                    draggedFolderId = folder.id
-                                    return NSItemProvider(object: folder.id as NSString)
-                                }
-                                .onDrop(
-                                    of: [.plainText],
-                                    delegate: FolderInsertionDropDelegate(
-                                        insertionIndex: index,
-                                        folders: model.folders,
-                                        draggedFolderId: $draggedFolderId,
-                                        activeInsertionIndex: $insertionIndex,
-                                        move: model.reorderFolders
-                                    )
-                                )
-                        }
-                        folderDropTarget(model.folders.count)
-                    }
-                    .animation(.easeInOut(duration: 0.12), value: insertionIndex)
-                    .onDrop(
-                        of: [.plainText],
-                        delegate: FolderInsertionDropDelegate(
-                            insertionIndex: model.folders.count,
-                            folders: model.folders,
-                            draggedFolderId: $draggedFolderId,
-                            activeInsertionIndex: $insertionIndex,
-                            move: model.reorderFolders
-                        )
-                    )
-                }
-                .scrollIndicators(.never)
-            }
-
-            Spacer(minLength: 0)
-
-            HStack {
-                SettingsFooterLink()
-                Spacer()
-                FooterLink(title: "Activity", systemImage: "clock.arrow.circlepath") {
-                    model.showActivity()
-                }
-                .help("Activity history")
-            }
         }
-        .padding(16)
-        .frame(minWidth: 250)
-        .background(ForelTheme.background)
+        .listStyle(.sidebar)
     }
 
-    private func folderDropTarget(_ index: Int) -> some View {
-        ZStack {
-            Rectangle()
-                .fill(Color.clear)
-                .frame(height: 10)
-
-            if insertionIndex == index, draggedFolderId != nil {
-                Capsule()
-                    .fill(ForelTheme.accent)
-                    .frame(height: 2)
-                    .shadow(color: ForelTheme.accent.opacity(0.35), radius: 2, y: 1)
-            }
-        }
-        .contentShape(Rectangle())
-        .onDrop(
-            of: [.plainText],
-            delegate: FolderInsertionDropDelegate(
-                insertionIndex: index,
-                folders: model.folders,
-                draggedFolderId: $draggedFolderId,
-                activeInsertionIndex: $insertionIndex,
-                move: model.reorderFolders
-            )
+    /// The full path lives in the tooltip; the row shows the name only.
+    /// A folder that isn't watched keeps its place but reads as dimmed,
+    /// with an outline icon — the same cue Finder uses for unavailable items.
+    @ViewBuilder
+    private func folderRow(_ folder: WatchedFolder) -> some View {
+        let isSelected = model.sidebarSelection == .folder(folder.id)
+        let row = Label(
+            (folder.path as NSString).lastPathComponent,
+            systemImage: folder.enabled || isSelected ? "folder.fill" : "folder"
         )
-    }
+        .help(folder.path)
+        .contextMenu { folderMenu(folder) }
 
-    private func folderCard(_ folder: WatchedFolder) -> some View {
-        let isSelected = model.selectedFolderId == folder.id
-        return HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .font(.subheadline)
-                .foregroundStyle(Color.secondary.opacity(0.6))
-
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(ForelTheme.accent.opacity(folder.enabled ? 0.18 : 0.08))
-                Image(systemName: "folder.fill")
-                    .font(.callout)
-                    .foregroundStyle(folder.enabled ? ForelTheme.accent : Color.secondary)
-            }
-            .frame(width: 26, height: 26)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text((folder.path as NSString).lastPathComponent)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-                Text((folder.path as NSString).deletingLastPathComponent)
-                    .font(.caption)
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-            }
-
-            Spacer(minLength: 4)
-
-            Toggle((folder.path as NSString).lastPathComponent, isOn: enabledBinding(folder))
-                .toggleStyle(.switch)
-                .labelsHidden()
-        }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isSelected ? ForelTheme.accent.opacity(0.14) : ForelTheme.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? ForelTheme.accent.opacity(0.5) : ForelTheme.surfaceBorder)
-        )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            model.selectedFolderId = folder.id
-            model.detailRoute = .rules
-            model.reloadRules()
-        }
-        .contextMenu {
-            Button("Show in Finder") {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path)])
-            }
-            Divider()
-            Button("Change path of folder…") { changeFolder(folder) }
-            Button("Remove", role: .destructive) { model.removeFolder(folder) }
+        if folder.enabled || isSelected {
+            row
+        } else {
+            row.foregroundStyle(.secondary)
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "folder.badge.plus")
-                .font(.largeTitle)
-                .foregroundStyle(Color.secondary)
-            Text("No folders yet")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.primary)
-            Text("Add a folder to start automating files.")
-                .font(.subheadline)
-                .foregroundStyle(Color.secondary)
-                .multilineTextAlignment(.center)
-            Button("Add Folder", action: addFolder)
-                .buttonStyle(.borderedProminent)
-                .padding(.top, 4)
+    @ViewBuilder
+    private func folderMenu(_ folder: WatchedFolder) -> some View {
+        Button("Show in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path)])
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        Button(localized(folder.enabled ? "Turn Off Watching" : "Turn On Watching")) {
+            model.toggleFolder(folder, enabled: !folder.enabled)
+        }
+        Divider()
+        Button("Change path of folder…") { changeFolder(folder) }
+        Button("Remove", role: .destructive) { model.removeFolder(folder) }
     }
 
-    private func enabledBinding(_ folder: WatchedFolder) -> Binding<Bool> {
-        Binding(get: { folder.enabled }, set: { model.toggleFolder(folder, enabled: $0) })
-    }
-
-    private var watchingBinding: Binding<Bool> {
-        Binding(get: { !model.paused }, set: { enabled in
-            if enabled == model.paused {
-                model.togglePaused()
-            }
-        })
+    private func moveFolders(from source: IndexSet, to destination: Int) {
+        var ids = model.folders.map(\.id)
+        ids.move(fromOffsets: source, toOffset: destination)
+        model.reorderFolders(ids)
     }
 
     private func addFolder() {
@@ -233,56 +101,5 @@ struct SidebarView: View {
         if let path = FolderPicker.choose(startingAt: folder.path) {
             model.updateFolderPath(folder, path: path)
         }
-    }
-}
-
-private struct SettingsFooterLink: View {
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        FooterLink(title: "Settings", systemImage: "gearshape") {
-            openSettings()
-        }
-        .help("Settings")
-    }
-}
-
-private struct FolderInsertionDropDelegate: DropDelegate {
-    let insertionIndex: Int
-    let folders: [WatchedFolder]
-    @Binding var draggedFolderId: String?
-    @Binding var activeInsertionIndex: Int?
-    let move: ([String]) -> Void
-
-    func dropEntered(info: DropInfo) {
-        guard draggedFolderId != nil else { return }
-        activeInsertionIndex = insertionIndex
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        activeInsertionIndex = insertionIndex
-        return DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer {
-            draggedFolderId = nil
-            activeInsertionIndex = nil
-        }
-
-        guard
-            let draggedFolderId,
-            let sourceIndex = folders.firstIndex(where: { $0.id == draggedFolderId })
-        else { return false }
-
-        var ids = folders.map(\.id)
-        ids.remove(at: sourceIndex)
-        let targetIndex = sourceIndex < insertionIndex ? insertionIndex - 1 : insertionIndex
-        let boundedTargetIndex = max(0, min(targetIndex, ids.count))
-        ids.insert(draggedFolderId, at: boundedTargetIndex)
-
-        guard ids != folders.map(\.id) else { return true }
-        move(ids)
-        return true
     }
 }

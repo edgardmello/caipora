@@ -533,3 +533,11 @@
 "No files match the rules that are on. %lld rule(s) in this folder are off and weren't checked — turn them on to include them." = "Nenhum arquivo combina com as regras ativas. %lld regra(s) desta pasta estão desativadas e não foram verificadas. Ative-as para incluí-las.";
 "Forel %@ needs macOS %@ or later. This Mac runs macOS %@, so Forel stays on the version you have." = "O Forel %@ precisa do macOS %@ ou posterior. Este Mac usa o macOS %@, então o Forel permanece na versão atual.";
 "Forel couldn't check whether version %@ can run on this Mac. Try again later." = "O Forel não conseguiu verificar se a versão %@ roda neste Mac. Tente novamente mais tarde.";
+"Add Folder…" = "Adicionar Pasta…";
+"Filter by name, condition or action" = "Filtrar por nome, condição ou ação";
+"New Rule (⌘N)" = "Nova Regra (⌘N)";
+"Rules here only run when you choose Run Now." = "As regras desta pasta só rodam quando você escolhe Executar Agora.";
+"Turn Off Watching" = "Desativar Vigilância";
+"Turn On" = "Ativar";
+"Turn On Watching" = "Ativar Vigilância";
+"Watching is off for this folder" = "A vigilância está desativada para esta pasta";

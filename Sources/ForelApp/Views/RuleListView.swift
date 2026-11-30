@@ -129,17 +129,54 @@ struct RuleListView: View {
                         FolderFlowSheet { organizingSheet = nil }
                     }
                 }
+                .toolbar {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button {
+                            model.startNewRule()
+                        } label: {
+                            Label("New Rule", systemImage: "plus")
+                        }
+                        .help("New Rule (⌘N)")
+                        .disabled(model.selectedFolderId == nil)
+
+                        runNowControl
+
+                        Button {
+                            model.preview()
+                        } label: {
+                            if model.isPreviewing {
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Scanning…")
+                                }
+                            } else {
+                                Label("Preview (Dry Run)", systemImage: "eye")
+                            }
+                        }
+                        .disabled(model.selectedFolderId == nil || model.isPreviewing)
+
+                        organizeMenu
+                        importExportMenu
+                        issuesButton
+                    }
+                }
+                .searchable(
+                    text: $searchText,
+                    placement: .toolbar,
+                    prompt: "Filter by name, condition or action"
+                )
         }
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
-            header
             if model.paused, model.selectedFolderId != nil {
                 pausedBanner
             }
+            if let folder = selectedFolder, !folder.enabled {
+                folderOffBanner(folder)
+            }
             if model.selectedFolderId != nil {
-                actionBar
                 rulesToolbar
             }
 
@@ -300,7 +337,7 @@ struct RuleListView: View {
         selectedRuleIds.removeAll()
     }
 
-    // MARK: - Rules toolbar (filter, collapse, bulk state)
+    // MARK: - List controls (view mode, collapse, bulk state)
 
     private var rulesToolbar: some View {
         HStack(spacing: 8) {
@@ -319,10 +356,6 @@ struct RuleListView: View {
                 .labelsHidden()
                 .fixedSize()
                 .help("Show rules as a detailed list or as a table")
-
-                ForelTextField(placeholder: "Filter by name, condition or action", text: $searchText)
-                    .frame(maxWidth: 230)
-                    .help("Finds rules by their name, any condition (\"extension pdf\") or any action and its settings (\"Documents\")")
 
                 if viewMode == .list {
                     Button {
@@ -505,125 +538,78 @@ struct RuleListView: View {
         .background(Capsule().fill(tint.opacity(0.14)))
     }
 
-    private var header: some View {
-        ViewHeader(
-            title: selectedFolder.map { ($0.path as NSString).lastPathComponent } ?? "Rules",
-            subtitle: model.selectedFolderId == nil
-                ? localized("Select a folder to manage its rules")
-                : "\(model.rules.count) rule\(model.rules.count == 1 ? "" : "s")\(viewMode == .list ? " · drag to reorder" : "")",
-            systemImage: selectedFolder == nil ? nil : "folder.fill"
-        ) {
-            Button {
-                model.isShowingRulePalette = true
-            } label: {
-                Image(systemName: "magnifyingglass")
-            }
-            .buttonStyle(.bordered)
-            .help("Find a rule in any folder, or start a new one (⌘K)")
+    // MARK: - Window toolbar
 
-            Button {
-                model.showActivity()
-            } label: {
-                Image(systemName: "clock.arrow.circlepath")
+    /// Run Now turns into its own progress and a Stop while it runs.
+    @ViewBuilder
+    private var runNowControl: some View {
+        if model.isRunningNow {
+            HStack(spacing: 6) {
+                if let total = model.runNowProgress?.total, total > 0 {
+                    ProgressView(value: Double(model.runNowProgress?.done ?? 0), total: Double(total))
+                        .frame(width: 80)
+                    Text("\(model.runNowProgress?.done ?? 0) of \(total)")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(Color.secondary)
+                } else {
+                    ProgressView().controlSize(.small)
+                    Text("Running…")
+                }
+                Button("Stop") { model.stopRunNow() }
+                    .help("Stops after the current file. What was already done stays done and can be undone in Activity.")
             }
-            .buttonStyle(.bordered)
-            .help("Activity history")
+        } else {
+            Button {
+                model.runNow()
+            } label: {
+                Label("Run Now", systemImage: "play.fill")
+            }
+            .disabled(model.selectedFolderId == nil)
         }
     }
 
-    private var actionBar: some View {
-        HStack(spacing: 8) {
+    private var organizeMenu: some View {
+        Menu {
+            Button("Check Rules…") { organizingSheet = .check }
+            Button("Suggest Order…") { organizingSheet = .order }
+                .disabled(model.rules.count < 2)
+            Button("Coming Up in the Next 24 Hours…") { model.previewUpcoming() }
+                .disabled(!model.selectedFolderHasTimedRules || model.isPreviewing)
+                .help("Shows what rules that wait (such as \"Date Added is older than 1 day\") will do here within a day, without changing anything")
+            Divider()
+            Button("Set Up Daily Inbox…") { organizingSheet = .dailyInbox }
+            Button("Folder Flow…") { organizingSheet = .flow }
+        } label: {
+            Label("Organize", systemImage: "list.bullet.indent")
+        }
+        .disabled(model.selectedFolderId == nil)
+    }
+
+    private var importExportMenu: some View {
+        Menu {
+            Button("Import Rules…", action: importRules)
+            Button("Export Rules…", action: exportRules)
+                .disabled(model.rules.isEmpty)
+        } label: {
+            Label("Import / Export", systemImage: "arrow.left.arrow.right")
+        }
+        .disabled(model.selectedFolderId == nil)
+    }
+
+    /// Rules that get in each other's way; opens Check Rules. Shown with
+    /// its count because "how many" is the useful part.
+    @ViewBuilder
+    private var issuesButton: some View {
+        let warnings = model.selectedFolderDiagnostics.filter { $0.severity == .warning }.count
+        if warnings > 0 {
             Button {
-                guard let folderId = model.selectedFolderId else { return }
-                editingRule = Rule(folderId: folderId, name: "New Rule")
+                organizingSheet = .check
             } label: {
-                Label("New Rule", systemImage: "plus")
+                Label("\(warnings) rule issue\(warnings == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.selectedFolderId == nil)
-
-            if model.isRunningNow {
-                HStack(spacing: 6) {
-                    if let total = model.runNowProgress?.total, total > 0 {
-                        ProgressView(value: Double(model.runNowProgress?.done ?? 0), total: Double(total))
-                            .frame(width: 80)
-                        Text("\(model.runNowProgress?.done ?? 0) of \(total)")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(Color.secondary)
-                    } else {
-                        ProgressView().controlSize(.small)
-                        Text("Running…")
-                    }
-                    Button("Stop") { model.stopRunNow() }
-                        .buttonStyle(.bordered)
-                        .help("Stops after the current file. What was already done stays done and can be undone in Activity.")
-                }
-            } else {
-                Button {
-                    model.runNow()
-                } label: {
-                    Label("Run Now", systemImage: "play.fill")
-                }
-                .buttonStyle(.bordered)
-                .disabled(model.selectedFolderId == nil)
-            }
-
-            Button {
-                model.preview()
-            } label: {
-                if model.isPreviewing {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text("Scanning…")
-                    }
-                } else {
-                    Label("Preview (Dry Run)", systemImage: "eye")
-                }
-            }
-            .buttonStyle(.bordered)
-            .disabled(model.selectedFolderId == nil || model.isPreviewing)
-
-            Menu {
-                Button("Import Rules…", action: importRules)
-                Button("Export Rules…", action: exportRules)
-                    .disabled(model.rules.isEmpty)
-            } label: {
-                Label("Import / Export", systemImage: "arrow.left.arrow.right")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .disabled(model.selectedFolderId == nil)
-
-            Menu {
-                Button("Check Rules…") { organizingSheet = .check }
-                Button("Suggest Order…") { organizingSheet = .order }
-                    .disabled(model.rules.count < 2)
-                Button("Coming Up in the Next 24 Hours…") { model.previewUpcoming() }
-                    .disabled(!model.selectedFolderHasTimedRules || model.isPreviewing)
-                    .help("Shows what rules that wait (such as \"Date Added is older than 1 day\") will do here within a day, without changing anything")
-                Divider()
-                Button("Set Up Daily Inbox…") { organizingSheet = .dailyInbox }
-                Button("Folder Flow…") { organizingSheet = .flow }
-            } label: {
-                Label("Organize", systemImage: "list.bullet.indent")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .disabled(model.selectedFolderId == nil)
-
-            Spacer()
-
-            let warnings = model.selectedFolderDiagnostics.filter { $0.severity == .warning }.count
-            if warnings > 0 {
-                Button {
-                    organizingSheet = .check
-                } label: {
-                    Label("\(warnings) rule issue\(warnings == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                }
-                .buttonStyle(.borderless)
-                .help("Some rules in this folder get in each other's way. Click to see what to change.")
-            }
+            .labelStyle(.titleAndIcon)
+            .tint(.orange)
+            .help("Some rules in this folder get in each other's way. Click to see what to change.")
         }
     }
 
@@ -661,23 +647,48 @@ struct RuleListView: View {
     }
 
     private var pausedBanner: some View {
+        noticeBanner(
+            icon: "pause.circle.fill",
+            title: "Automatic watching is paused",
+            message: "Rules only run when you choose Run Now.",
+            action: (title: "Resume Watching", handler: model.togglePaused)
+        )
+    }
+
+    /// A folder with watching off looks like any other in the list, so the
+    /// one in front of the user says so — and offers the switch.
+    private func folderOffBanner(_ folder: WatchedFolder) -> some View {
+        noticeBanner(
+            icon: "folder",
+            title: "Watching is off for this folder",
+            message: "Rules here only run when you choose Run Now.",
+            action: (title: "Turn On", handler: { model.toggleFolder(folder, enabled: true) })
+        )
+    }
+
+    private func noticeBanner(
+        icon: String,
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
+        action: (title: LocalizedStringKey, handler: () -> Void)
+    ) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "pause.circle.fill")
+            Image(systemName: icon)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.orange)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("Automatic watching is paused")
+                Text(title)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Color.primary)
-                Text("Rules only run when you choose Run Now.")
+                Text(message)
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
             }
 
             Spacer(minLength: 8)
 
-            Button("Resume Watching", action: model.togglePaused)
+            Button(action.title, action: action.handler)
                 .buttonStyle(.bordered)
         }
         .padding(.vertical, 9)

@@ -60,7 +60,7 @@ struct ForelMacApp: App {
             ContentView()
                 .environmentObject(model)
                 .environmentObject(updater)
-                .frame(minWidth: 960, minHeight: 520)
+                .frame(minWidth: 920, minHeight: 560)
                 .background(WindowAccessor { appDelegate.mainWindowDidAttach($0) })
                 .background(OpenWindowAccessor { appDelegate.openWindow = $0 })
                 .onAppear {
@@ -68,7 +68,7 @@ struct ForelMacApp: App {
                 }
         }
         .windowResizability(.contentSize)
-        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified(showsTitle: true))
         .defaultSize(width: 900, height: 620)
         .commands {
             CommandGroup(after: .newItem) {
@@ -77,6 +77,8 @@ struct ForelMacApp: App {
                 }
                 .keyboardShortcut("k", modifiers: .command)
             }
+            // Native View ▸ Toggle Sidebar (⌃⌘S) for the sidebar toggle button.
+            SidebarCommands()
             CommandMenu("Rules") {
                 RulesMenuCommands(model: model)
             }
@@ -136,6 +138,9 @@ private struct RulesMenuCommands: View {
     private var hasFolder: Bool { model.selectedFolderId != nil }
 
     var body: some View {
+        Button("New Rule") { model.startNewRule() }
+            .keyboardShortcut("n", modifiers: .command)
+            .disabled(!hasFolder)
         Button("Run Now") { model.runNow() }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!hasFolder || model.isRunningNow)

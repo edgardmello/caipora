@@ -43,7 +43,11 @@ final class AppModel: ObservableObject {
     }
 
     @Published var folders: [WatchedFolder] = []
-    @Published var selectedFolderId: String?
+    /// The last folder chosen is remembered across launches, the way Mail
+    /// and Finder return to where you were.
+    @Published var selectedFolderId: String? {
+        didSet { UserDefaults.standard.set(selectedFolderId, forKey: Self.lastSelectedFolderKey) }
+    }
     @Published var rules: [Rule] = []
     /// How many other folders share each selected-folder rule's basics and
     /// conditions (rules not shared are absent).
@@ -612,10 +616,10 @@ final class AppModel: ObservableObject {
     func reloadFolders() {
         folders = db.withLock { db in (try? db.listFolders()) ?? [] }
         if let selectedFolderId, !folders.contains(where: { $0.id == selectedFolderId }) {
-            self.selectedFolderId = folders.first?.id
+            self.selectedFolderId = preferredFolderId()
         }
         if selectedFolderId == nil {
-            selectedFolderId = folders.first?.id
+            selectedFolderId = preferredFolderId()
         }
         if let historyFolderFilterId, !folders.contains(where: { $0.id == historyFolderFilterId }) {
             self.historyFolderFilterId = nil
@@ -1378,6 +1382,48 @@ final class AppModel: ObservableObject {
         detailRoute = .rules
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingNewRule = Rule(folderId: folderId, name: trimmed.isEmpty ? "New Rule" : trimmed)
+    }
+
+    /// Opens the rule editor on a new rule for the selected folder.
+    func startNewRule() {
+        guard let folderId = selectedFolderId else { return }
+        startNewRule(named: "New Rule", inFolder: folderId)
+    }
+
+    // MARK: - Sidebar selection
+
+    private static let lastSelectedFolderKey = "lastSelectedFolderId"
+
+    /// The folder to select when nothing valid is selected: the one chosen
+    /// last time if it still exists, otherwise the first.
+    private func preferredFolderId() -> String? {
+        let remembered = UserDefaults.standard.string(forKey: Self.lastSelectedFolderKey)
+        return remembered.flatMap { id in folders.first { $0.id == id } }?.id ?? folders.first?.id
+    }
+
+    /// The sidebar's single selection. `detailRoute` and `selectedFolderId`
+    /// remain the source of truth; this maps between them and the sidebar.
+    var sidebarSelection: SidebarSelection? {
+        get {
+            switch detailRoute {
+            case .history: return .activity
+            case .rules: return selectedFolderId.map { .folder($0) }
+            }
+        }
+        set {
+            switch newValue {
+            case .activity:
+                showActivity()
+            case .folder(let id):
+                if selectedFolderId != id {
+                    selectedFolderId = id
+                    reloadRules()
+                }
+                detailRoute = .rules
+            case nil:
+                break
+            }
+        }
     }
 
     @Published var isShowingRulePalette = false
