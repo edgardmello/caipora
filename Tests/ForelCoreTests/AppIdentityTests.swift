@@ -39,6 +39,50 @@ import Foundation
         #expect(ReleaseVersion.compare("v1.4", "1.4.0") == .orderedSame)
     }
 
+    @Test func releaseRequirementComesFromTheReleaseFile() {
+        let sequoia = OperatingSystemVersion(majorVersion: 15, minorVersion: 6, patchVersion: 1)
+        let tahoe = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
+
+        #expect(SystemRequirement.verdict(systemVersion: sequoia, releaseFile: json(#"{"minSystemVersion": "26.0"}"#))
+            == .needsNewerSystem(minimum: "26.0"))
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"minSystemVersion": "26.0"}"#)) == .supported)
+        // Minor and patch components count, in both directions.
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"minSystemVersion": "26.0.1"}"#))
+            == .needsNewerSystem(minimum: "26.0.1"))
+        let tahoePointOne = OperatingSystemVersion(majorVersion: 26, minorVersion: 1, patchVersion: 0)
+        #expect(SystemRequirement.verdict(systemVersion: tahoePointOne, releaseFile: json(#"{"minSystemVersion": "26.0.1"}"#)) == .supported)
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"minSystemVersion": 26}"#)) == .supported)
+        // A lower requirement than this Mac runs is fine.
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"minSystemVersion": "13.0"}"#)) == .supported)
+    }
+
+    @Test func unreadableRequirementIsNeverTreatedAsSupported() {
+        let tahoe = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
+        // Published but not fetched.
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: nil) == .unknown)
+        // Not JSON, not an object, key missing, key of the wrong type, not a version number.
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: Data("not json".utf8)) == .unknown)
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"["26.0"]"#)) == .unknown)
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"version": "2.0.0"}"#)) == .unknown)
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"minSystemVersion": true}"#)) == .unknown)
+        #expect(SystemRequirement.verdict(systemVersion: tahoe, releaseFile: json(#"{"minSystemVersion": "Tahoe"}"#)) == .unknown)
+        #expect(SystemRequirement.releaseFileName == "release.json")
+    }
+
+    @Test func systemVersionsReadLikeAboutThisMac() {
+        #expect(SystemRequirement.displayName("26.0") == "26")
+        #expect(SystemRequirement.displayName("26") == "26")
+        #expect(SystemRequirement.displayName("26.0.1") == "26.0.1")
+        #expect(SystemRequirement.displayName("26.1") == "26.1")
+        #expect(SystemRequirement.displayName(OperatingSystemVersion(majorVersion: 15, minorVersion: 6, patchVersion: 1)) == "15.6.1")
+        #expect(SystemRequirement.displayName(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)) == "26")
+        #expect(SystemRequirement.displayName(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 1)) == "26.0.1")
+    }
+
+    private func json(_ text: String) -> Data {
+        Data(text.utf8)
+    }
+
     @Test func firstLaunchCopiesNewestLegacyDataFolder() throws {
         let root = TempDir()
         let lab = (root.path as NSString).appendingPathComponent("com.lab421.forel")

@@ -144,3 +144,98 @@ public enum ReleaseVersion {
         return .orderedSame
     }
 }
+
+/// The oldest macOS a release runs on, as its `release.json` asset states it
+/// (`{"minSystemVersion": "26.0"}`). The updater reads it before offering a
+/// release: installing one that needs a newer macOS would replace a working
+/// app with a bundle the system refuses to open.
+///
+/// Releases published before this file existed carry none and run wherever
+/// they ran before, so *no file at all* means no requirement. A file that is
+/// present but unreadable is another matter: nobody can tell what the
+/// release needs, so it counts as unsupported — the safest mistake is a
+/// missed update prompt, not an app that no longer launches. The release
+/// workflow uploads `release.json` before the disk image for the same
+/// reason: by the time anything is installable, its requirement is known.
+public enum SystemRequirement {
+    /// Name of the JSON asset the release workflow attaches to every release.
+    public static let releaseFileName = "release.json"
+
+    public enum Verdict: Equatable {
+        /// No requirement is published, or this Mac satisfies it.
+        case supported
+        /// The release needs macOS `minimum` or later.
+        case needsNewerSystem(minimum: String)
+        /// A requirement is published but couldn't be read. Treat the
+        /// release as not installable until it can.
+        case unknown
+    }
+
+    /// Whether a Mac on `systemVersion` can run a release whose
+    /// `release.json` is `data` (nil: the file exists but its contents
+    /// couldn't be fetched).
+    public static func verdict(systemVersion: OperatingSystemVersion, releaseFile data: Data?) -> Verdict {
+        guard let data else { return .unknown }
+        guard let minimum = parseMinimumSystemVersion(from: data) else { return .unknown }
+        return isSupported(systemVersion: systemVersion, minimumSystemVersion: minimum)
+            ? .supported
+            : .needsNewerSystem(minimum: minimum)
+    }
+
+    /// `26` on a Mac running macOS 26.0, `26.0.1` on 26.0.1 — the way macOS
+    /// versions are written in "About This Mac", without a trailing `.0`.
+    public static func displayName(_ version: String) -> String {
+        displayName(parseVersion(version))
+    }
+
+    /// The same format for the running system.
+    public static func displayName(_ systemVersion: OperatingSystemVersion) -> String {
+        displayName([systemVersion.majorVersion, systemVersion.minorVersion, systemVersion.patchVersion])
+    }
+
+    private static func displayName(_ parts: [Int]) -> String {
+        var parts = parts
+        while parts.count > 1, parts.last == 0 { parts.removeLast() }
+        return parts.map(String.init).joined(separator: ".")
+    }
+
+    private static func isSupported(systemVersion: OperatingSystemVersion, minimumSystemVersion: String) -> Bool {
+        let running = [systemVersion.majorVersion, systemVersion.minorVersion, systemVersion.patchVersion]
+        let minimum = parseVersion(minimumSystemVersion)
+        let count = max(running.count, minimum.count)
+        for index in 0..<count {
+            let runningPart = index < running.count ? running[index] : 0
+            let minimumPart = index < minimum.count ? minimum[index] : 0
+            if runningPart != minimumPart { return runningPart > minimumPart }
+        }
+        return true
+    }
+
+    /// `minSystemVersion` from the release file's bytes, or nil when it is
+    /// missing, not a string or number, or not a version number.
+    private static func parseMinimumSystemVersion(from data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+              let fields = object as? [String: Any] else { return nil }
+        let raw: String?
+        if let text = fields["minSystemVersion"] as? String {
+            raw = text
+        } else if let number = fields["minSystemVersion"] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID() {
+            raw = number.stringValue
+        } else {
+            raw = nil
+        }
+        guard let raw, !parseVersion(raw).isEmpty else { return nil }
+        return raw
+    }
+
+    /// Numeric components of a version string, or an empty array when any
+    /// component isn't a number (`26`, `26.0`, `26.0.1` are fine;
+    /// `Tahoe`, `26.x` are not).
+    private static func parseVersion(_ version: String) -> [Int] {
+        let parts = version.trimmingCharacters(in: .whitespaces).split(separator: ".")
+        guard !parts.isEmpty else { return [] }
+        let numbers = parts.map { Int($0) }
+        return numbers.allSatisfy { $0 != nil } ? numbers.map { $0! } : []
+    }
+}

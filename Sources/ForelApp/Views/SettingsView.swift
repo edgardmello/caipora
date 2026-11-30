@@ -165,10 +165,30 @@ struct SettingsView: View {
                     title: "Current version",
                     subtitle: versionSubtitle,
                     buttonTitle: "Check Now",
-                    action: { updater.checkForUpdates() }
+                    action: { updater.checkForUpdates(userInitiated: true) }
                 )
                 .disabled(updater.isChecking || updater.isInstalling || updater.updateAvailable)
+                if let blocked = updater.blockedUpdate {
+                    Divider().overlay(ForelTheme.divider).padding(.leading, 14)
+                    Text(blockedUpdateMessage(blocked))
+                        .font(.system(size: 11))
+                        .foregroundStyle(ForelTheme.secondaryText)
+                        .textSelection(.enabled)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 14)
+                }
             }
+        }
+    }
+
+    /// Why "Check Now" didn't offer the newer release it found.
+    private func blockedUpdateMessage(_ blocked: UpdaterManager.BlockedUpdate) -> String {
+        let system = SystemRequirement.displayName(ProcessInfo.processInfo.operatingSystemVersion)
+        switch blocked.reason {
+        case .needsNewerSystem(let minimum):
+            return String(localized: "Forel \(blocked.version) needs macOS \(SystemRequirement.displayName(minimum)) or later. This Mac runs macOS \(system), so Forel stays on the version you have.")
+        case .unknownRequirement:
+            return String(localized: "Forel couldn't check whether version \(blocked.version) can run on this Mac. Try again later.")
         }
     }
 

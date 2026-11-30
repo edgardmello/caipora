@@ -13,6 +13,9 @@ Commands:
             rebuilds; override with CODESIGN_IDENTITY)
   build     Build the Swift package in release mode
   test      Run the Swift test suite
+  min-macos
+            Print the oldest macOS this build runs on, read from
+            Package.swift (used by the release workflow and the Info.plist)
   package   Build and package a Forel.app + DMG
   release   Alias for: build + package
   signing-setup
@@ -142,12 +145,31 @@ assemble_app_bundle() {
   done
 }
 
+# The oldest macOS this build runs on, read from the package's deployment
+# target (`platforms: [.macOS(.v26)]` in Package.swift), the way
+# LSMinimumSystemVersion spells it: 26.0. One source for the Info.plist, the
+# release notes and the release.json the updater reads, so they can't drift.
+min_macos_version() {
+  local major
+  major="$(grep -oE 'macOS\(\.v[0-9]+\)' "$repo_root/Package.swift" | head -1 | grep -oE '[0-9]+')" || true
+  if [[ -z "$major" ]]; then
+    echo "Could not find the macOS deployment target (platforms: [.macOS(.vN)]) in Package.swift" >&2
+    exit 1
+  fi
+  echo "$major.0"
+}
+
 # Writes Info.plist into $1, with $2 as both CFBundleShortVersionString and
 # CFBundleVersion, plus any extra keys (already-indented <key>/<value> XML)
 # passed as $3. Shared by `dev` and `package`, which pass only their
 # build-specific extras on top of the identical boilerplate and privacy keys.
 write_info_plist() {
   local contents_dir="$1" version_number="$2" extra_keys="${3:-}"
+  # Resolved before the heredoc: a failed `$(...)` inside it would only
+  # leave the key empty, and an empty LSMinimumSystemVersion lets macOS
+  # install the app anywhere. Here it stops the build instead.
+  local min_macos
+  min_macos="$(min_macos_version)"
   cat > "$contents_dir/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -179,7 +201,7 @@ write_info_plist() {
   <key>NSHumanReadableCopyright</key>
   <string>Copyright © 2026 Edgard Mello. Based on Forel by lab421.</string>
   <key>LSMinimumSystemVersion</key>
-  <string>13.0</string>
+  <string>${min_macos}</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSHighResolutionCapable</key>
@@ -584,7 +606,7 @@ command="release"
 command_given=false
 if [[ $# -gt 0 ]]; then
   case "$1" in
-    dev|build|test|package|release|signing-setup)
+    dev|build|test|package|release|signing-setup|min-macos)
       command="$1"
       command_given=true
       shift
@@ -786,6 +808,10 @@ case "$command" in
   build)
     cd "$repo_root"
     swift_release_build "$arch"
+    ;;
+
+  min-macos)
+    min_macos_version
     ;;
 
   test)

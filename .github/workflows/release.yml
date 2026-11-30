@@ -181,11 +181,26 @@ jobs:
           path: dist/release
           merge-multiple: true
 
+      # release.json tells updaters which macOS this build needs, so a Mac on
+      # an older system never installs a release it can't launch. It comes
+      # from Package.swift's deployment target — the same value build.sh
+      # writes into the Info.plist. Its value reaches the notes script through
+      # env, not as an inline expression, so it can't be run as shell.
+      - name: Write release.json
+        id: requirement
+        run: |
+          set -euo pipefail
+          MIN_MACOS="$(./build.sh min-macos)"
+          printf '{"minSystemVersion": "%s"}\n' "$MIN_MACOS" > dist/release/release.json
+          echo "min_macos=$MIN_MACOS" >> "$GITHUB_OUTPUT"
+          echo "min_macos_major=${MIN_MACOS%%.*}" >> "$GITHUB_OUTPUT"
+
       - name: Release notes from CHANGELOG
         id: notes
         env:
           RELEASE_TAG: ${{ github.ref_name }}
           SIGNED: ${{ needs.build.outputs.signed }}
+          MIN_MACOS_MAJOR: ${{ steps.requirement.outputs.min_macos_major }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
@@ -206,7 +221,7 @@ jobs:
             echo ""
             echo "Download \`Forel-${RELEASE_TAG}.dmg\` — one universal build for Apple Silicon and Intel Macs."
             echo ""
-            echo "Requires **macOS 13 Ventura or later**."
+            echo "Requires **macOS ${MIN_MACOS_MAJOR} or later**."
             echo ""
             echo "1. Download \`Forel-${RELEASE_TAG}.dmg\`."
             echo "2. Open it and drag **Forel** into **Applications**."
@@ -218,10 +233,20 @@ jobs:
             echo "__FOREL_EOF__"
           } >> "$GITHUB_OUTPUT"
 
+      # The release is created with release.json alone; the disk images are
+      # attached in the next step. Updaters only offer a release once it has
+      # a .dmg, so by then the file stating its macOS requirement is there.
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/release/*.dmg
+          files: dist/release/release.json
           prerelease: false
           make_latest: true
           body: ${{ steps.notes.outputs.BODY }}
+
+      - name: Attach disk images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$GITHUB_REF_NAME" dist/release/*.dmg
