@@ -530,3 +530,5 @@
 "Watching folders — rules run automatically" = "Vigiando pastas: as regras rodam automaticamente";
 "Would run" = "Rodaria";
 "No files match the rules that are on. %lld rule(s) in this folder are off and weren't checked — turn them on to include them." = "Nenhum arquivo combina com as regras ativas. %lld regra(s) desta pasta estão desativadas e não foram verificadas. Ative-as para incluí-las.";
+"Forel %@ needs macOS %@ or later. This Mac runs macOS %@, so Forel stays on the version you have." = "O Forel %@ precisa do macOS %@ ou posterior. Este Mac usa o macOS %@, então o Forel permanece na versão atual.";
+"Forel couldn't check whether version %@ can run on this Mac. Try again later." = "O Forel não conseguiu verificar se a versão %@ roda neste Mac. Tente novamente mais tarde.";

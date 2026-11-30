@@ -22,6 +22,8 @@ import ForelCore
 /// place: downloads the matching .dmg, then hands off to a detached helper
 /// script that waits for this process to quit, mounts the image, swaps the
 /// app bundle (with a backup it restores on failure), and relaunches.
+/// Before offering a release it reads the release's `release.json` to make
+/// sure this Mac's macOS is new enough for it (see `SystemRequirement`).
 /// Forel ships ad-hoc signed (no Apple Developer ID, no notarization, no
 /// EdDSA update signature like Sparkle uses), so the only trust boundary
 /// here is HTTPS to this project's own GitHub Releases API (`AppIdentity.repository`) —
@@ -29,6 +31,21 @@ import ForelCore
 /// project's maintainer.
 @MainActor
 final class UpdaterManager: ObservableObject {
+    /// A newer release exists but isn't offered on this Mac. Kept after a
+    /// manual "Check Now" so Settings can explain why; the automatic
+    /// checks stay quiet about it (nothing the user can do here and now).
+    struct BlockedUpdate: Equatable {
+        enum Reason: Equatable {
+            /// The release needs a newer macOS than this Mac runs.
+            case needsNewerSystem(minimum: String)
+            /// The release publishes a requirement that couldn't be read.
+            case unknownRequirement
+        }
+
+        let version: String
+        let reason: Reason
+    }
+
     private struct GitHubRelease: Decodable {
         struct Asset: Decodable {
             let name: String
@@ -74,6 +91,7 @@ final class UpdaterManager: ObservableObject {
     @Published private(set) var isChecking = false
     @Published private(set) var isInstalling = false
     @Published private(set) var installError: String?
+    @Published private(set) var blockedUpdate: BlockedUpdate?
 
     private let db: Database
     private var timer: Timer?
@@ -117,7 +135,10 @@ final class UpdaterManager: ObservableObject {
         Bundle.main.bundleURL.pathExtension == "app" && !AppInfo.isDevelopmentBuild
     }
 
-    func checkForUpdates() {
+    /// `userInitiated` is the Settings pane's "Check Now". A newer release
+    /// this Mac can't run is reported there (`blockedUpdate`) and only there;
+    /// the scheduled checks just skip it.
+    func checkForUpdates(userInitiated: Bool = false) {
         guard canCheckForUpdates else { return }
         guard !isChecking else { return }
         isChecking = true
@@ -126,7 +147,10 @@ final class UpdaterManager: ObservableObject {
             guard let release = await Self.fetchLatestRelease() else { return }
             let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
             let latest = Self.version(of: release)
-            guard Self.isNewer(latest, than: current) else { return }
+            guard Self.isNewer(latest, than: current) else {
+                if userInitiated { blockedUpdate = nil }
+                return
+            }
 
             // The release notes/publish step (`action-gh-release`) creates the
             // GitHub Release and then uploads its .dmg assets — there's a real
@@ -137,6 +161,24 @@ final class UpdaterManager: ObservableObject {
             // up once the asset shows up.
             guard let asset = Self.preferredDownloadAsset(for: release) else { return }
 
+            // Never offer a release this Mac can't launch: installing it
+            // would replace a working app with one macOS refuses to open.
+            switch await Self.systemRequirement(for: release) {
+            case .supported:
+                break
+            case .needsNewerSystem(let minimum):
+                if userInitiated {
+                    blockedUpdate = BlockedUpdate(version: latest, reason: .needsNewerSystem(minimum: minimum))
+                }
+                return
+            case .unknown:
+                if userInitiated {
+                    blockedUpdate = BlockedUpdate(version: latest, reason: .unknownRequirement)
+                }
+                return
+            }
+
+            blockedUpdate = nil
             updateAvailable = true
             latestVersion = latest
             releaseURL = release.htmlUrl
@@ -210,6 +252,21 @@ final class UpdaterManager: ObservableObject {
         return dmgAssets.first { $0.name == canonicalName }
             ?? dmgAssets.first { $0.name.contains("darwin-universal") }
             ?? dmgAssets.first { $0.name.contains(archSuffix) }
+    }
+
+    /// A release without `release.json` predates the file and runs wherever
+    /// it always did; one that has it is judged by its contents. The file is
+    /// a few hundred bytes, fetched only when a newer release was found, so
+    /// the steady state costs no extra request.
+    private static func systemRequirement(for release: GitHubRelease) async -> SystemRequirement.Verdict {
+        guard let file = release.assets.first(where: { $0.name == SystemRequirement.releaseFileName }) else {
+            return .supported
+        }
+        let download = try? await URLSession.shared.data(from: file.browserDownloadURL)
+        return SystemRequirement.verdict(
+            systemVersion: ProcessInfo.processInfo.operatingSystemVersion,
+            releaseFile: download?.0
+        )
     }
 
     static func isNewer(_ candidate: String, than current: String) -> Bool {

@@ -3,6 +3,12 @@
 All notable changes to Forel are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Forel now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
