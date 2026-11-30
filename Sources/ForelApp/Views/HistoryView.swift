@@ -65,7 +65,7 @@ struct HistoryView: View {
                 } label: {
                     Image(systemName: "chevron.backward")
                 }
-                .buttonStyle(IconButtonStyle())
+                .buttonStyle(.bordered)
                 .help("Back to rules")
             }
 
@@ -110,15 +110,15 @@ struct HistoryView: View {
     @ViewBuilder
     private var actionHistory: some View {
             HStack(spacing: 8) {
-                GlassField(placeholder: "Filter by rule, file or action", text: $historySearchText)
+                ForelTextField(placeholder: "Filter by rule, file or action", text: $historySearchText)
                     .frame(maxWidth: 220)
                     .onChange(of: historySearchText) { text in
                         model.setHistorySearch(text.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
 
                 Image(systemName: "folder")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.secondary)
                 Picker("Directory", selection: Binding(
                     get: { model.historyFolderFilterId ?? "" },
                     set: { model.setHistoryFolderFilter($0.isEmpty ? nil : $0) }
@@ -144,7 +144,7 @@ struct HistoryView: View {
                 } label: {
                     Label("Explain a File…", systemImage: "questionmark.circle")
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 .help("Pick a file to see why each rule did or didn't act on it")
                 .sheet(item: explanationBinding) { explanation in
                     FileExplanationView(explanation: explanation, onClose: { model.fileExplanation = nil })
@@ -162,7 +162,7 @@ struct HistoryView: View {
                                     Button("Undo Batch (\(undoableCount(batch.entries)))") {
                                         model.undoBatch(batch.id)
                                     }
-                                    .buttonStyle(SecondaryButtonStyle())
+                                    .buttonStyle(.bordered)
                                 }
                             }
                             BatchHistorySection(entries: batch.entries)
@@ -190,7 +190,7 @@ struct HistoryView: View {
                     Button("Clear History…", role: .destructive) {
                         isConfirmingClearHistory = true
                     }
-                    .buttonStyle(SecondaryButtonStyle(role: .destructive))
+                    .buttonStyle(.bordered)
                 }
             }
     }
@@ -198,14 +198,14 @@ struct HistoryView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 28))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.largeTitle)
+                .foregroundStyle(Color.secondary)
             Text(model.historySearch.isEmpty ? "No activity yet" : "No actions match the filter")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color.primary)
             Text("Actions performed by your rules will appear here.")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -260,8 +260,8 @@ private struct BatchHistorySection: View {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 0) {
                     Text(group.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.secondary)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
                         .padding(.bottom, 2)
@@ -290,23 +290,23 @@ private struct HistoryRow: View {
         HStack(spacing: 10) {
             ZStack {
                 Circle().fill(ForelTheme.accent.opacity(0.16))
-                Image(systemName: icon).font(.system(size: 11)).foregroundStyle(ForelTheme.accent)
+                Image(systemName: icon).font(.subheadline).foregroundStyle(ForelTheme.accent)
             }
             .frame(width: 28, height: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(entry.ruleName) · \(label)")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(Color.primary)
                 Text("\(entry.originalPath) → \(entry.resultPath)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let message = entry.message, !message.isEmpty {
                     Text(message)
-                        .font(.system(size: 10, design: entry.actionKind == .runScript ? .monospaced : .default))
-                        .foregroundStyle(entry.status == .applied ? ForelTheme.secondaryText : statusColor)
+                        .font(.system(.caption, design: entry.actionKind == .runScript ? .monospaced : .default))
+                        .foregroundStyle(entry.status == .applied ? Color.secondary : statusColor)
                         .lineLimit(4)
                         .textSelection(.enabled)
                         .help(message)
@@ -319,7 +319,7 @@ private struct HistoryRow: View {
                 statusBadge
             } else if entry.status == .applied && entry.reversible {
                 Button("Undo") { model.undo(entry) }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
             } else {
                 statusBadge
             }
@@ -334,7 +334,7 @@ private struct HistoryRow: View {
 
     private var statusBadge: some View {
         Text(statusLabel)
-            .font(.system(size: 10, weight: .medium))
+            .font(.caption.weight(.medium))
             .foregroundStyle(statusColor)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -354,7 +354,7 @@ private struct HistoryRow: View {
     private var statusColor: Color {
         switch entry.status {
         case .applied: return ForelTheme.accent
-        case .undone, .skipped: return ForelTheme.secondaryText
+        case .undone, .skipped: return Color.secondary
         case .failed: return ForelTheme.danger
         case .needsConfirmation: return .orange
         }

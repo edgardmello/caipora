@@ -156,8 +156,8 @@ struct RuleListView: View {
                 }
             } else if visibleRules.isEmpty {
                 Text("No rules match the filter.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
             } else if viewMode == .table {
@@ -320,7 +320,7 @@ struct RuleListView: View {
                 .fixedSize()
                 .help("Show rules as a detailed list or as a table")
 
-                GlassField(placeholder: "Filter by name, condition or action", text: $searchText)
+                ForelTextField(placeholder: "Filter by name, condition or action", text: $searchText)
                     .frame(maxWidth: 230)
                     .help("Finds rules by their name, any condition (\"extension pdf\") or any action and its settings (\"Documents\")")
 
@@ -330,7 +330,7 @@ struct RuleListView: View {
                     } label: {
                         Image(systemName: "rectangle.compress.vertical")
                     }
-                    .buttonStyle(IconButtonStyle())
+                    .buttonStyle(.bordered)
                     .help("Collapse all rules")
                     .disabled(!model.rules.contains { model.isRuleExpanded($0) })
                 }
@@ -342,7 +342,7 @@ struct RuleListView: View {
                 } label: {
                     Label("Enable All", systemImage: "checkmark.circle")
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 .disabled(!model.rules.contains { !$0.enabled })
 
                 Button {
@@ -350,7 +350,7 @@ struct RuleListView: View {
                 } label: {
                     Label("Disable All", systemImage: "pause.circle")
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 .disabled(!model.rules.contains { $0.enabled })
 
                 if viewMode == .list {
@@ -359,7 +359,7 @@ struct RuleListView: View {
                     } label: {
                         Label("Select", systemImage: "checkmark.circlebadge")
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 }
             }
         }
@@ -369,8 +369,8 @@ struct RuleListView: View {
     private var bulkSelectionBar: some View {
         HStack(spacing: 8) {
             Text("\(selectedRuleIds.count) selected")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(Color.secondary)
 
             Button {
                 let targets = model.rules.filter { selectedRuleIds.contains($0.id) }
@@ -379,7 +379,7 @@ struct RuleListView: View {
             } label: {
                 Label("Enable", systemImage: "checkmark.circle")
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .buttonStyle(.bordered)
             .disabled(selectedRuleIds.isEmpty)
 
             Button {
@@ -389,7 +389,7 @@ struct RuleListView: View {
             } label: {
                 Label("Disable", systemImage: "pause.circle")
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .buttonStyle(.bordered)
             .disabled(selectedRuleIds.isEmpty)
 
             Spacer()
@@ -399,7 +399,7 @@ struct RuleListView: View {
             } label: {
                 Label("Delete", systemImage: "trash")
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .buttonStyle(.bordered)
             .disabled(selectedRuleIds.isEmpty)
 
             Button {
@@ -407,7 +407,7 @@ struct RuleListView: View {
             } label: {
                 Text("Done")
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .buttonStyle(.bordered)
         }
     }
 
@@ -492,13 +492,13 @@ struct RuleListView: View {
                     model.dismissRunNowMessage()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.plain)
                 .help("Dismiss")
             }
         }
-        .font(.system(size: 12, weight: .medium))
+        .font(.callout.weight(.medium))
         .foregroundStyle(tint)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
@@ -518,7 +518,7 @@ struct RuleListView: View {
             } label: {
                 Image(systemName: "magnifyingglass")
             }
-            .buttonStyle(IconButtonStyle())
+            .buttonStyle(.bordered)
             .help("Find a rule in any folder, or start a new one (⌘K)")
 
             Button {
@@ -526,7 +526,7 @@ struct RuleListView: View {
             } label: {
                 Image(systemName: "clock.arrow.circlepath")
             }
-            .buttonStyle(IconButtonStyle())
+            .buttonStyle(.bordered)
             .help("Activity history")
         }
     }
@@ -539,7 +539,7 @@ struct RuleListView: View {
             } label: {
                 Label("New Rule", systemImage: "plus")
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
             .disabled(model.selectedFolderId == nil)
 
             if model.isRunningNow {
@@ -548,14 +548,14 @@ struct RuleListView: View {
                         ProgressView(value: Double(model.runNowProgress?.done ?? 0), total: Double(total))
                             .frame(width: 80)
                         Text("\(model.runNowProgress?.done ?? 0) of \(total)")
-                            .font(.system(size: 11).monospacedDigit())
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(Color.secondary)
                     } else {
                         ProgressView().controlSize(.small)
                         Text("Running…")
                     }
                     Button("Stop") { model.stopRunNow() }
-                        .buttonStyle(SecondaryButtonStyle())
+                        .buttonStyle(.bordered)
                         .help("Stops after the current file. What was already done stays done and can be undone in Activity.")
                 }
             } else {
@@ -564,7 +564,7 @@ struct RuleListView: View {
                 } label: {
                     Label("Run Now", systemImage: "play.fill")
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 .disabled(model.selectedFolderId == nil)
             }
 
@@ -580,7 +580,7 @@ struct RuleListView: View {
                     Label("Preview (Dry Run)", systemImage: "eye")
                 }
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .buttonStyle(.bordered)
             .disabled(model.selectedFolderId == nil || model.isPreviewing)
 
             Menu {
@@ -663,22 +663,22 @@ struct RuleListView: View {
     private var pausedBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "pause.circle.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(.orange)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Automatic watching is paused")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.primary)
                 Text("Rules only run when you choose Run Now.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
             }
 
             Spacer(minLength: 8)
 
             Button("Resume Watching", action: model.togglePaused)
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
         }
         .padding(.vertical, 9)
         .padding(.horizontal, 12)
@@ -696,25 +696,25 @@ struct RuleListView: View {
         VStack(spacing: 8) {
             if model.selectedFolderId == nil {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 28))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.largeTitle)
+                    .foregroundStyle(Color.secondary)
                 Text("No folder selected")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.primary)
                 Text("Pick a folder on the left to see its rules.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .multilineTextAlignment(.center)
             } else {
                 Image(systemName: "list.bullet.rectangle")
-                    .font(.system(size: 28))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.largeTitle)
+                    .foregroundStyle(Color.secondary)
                 Text("No rules yet")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.primary)
                 Text("Create a rule to automate files in this folder.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .multilineTextAlignment(.center)
                 Button {
                     guard let folderId = model.selectedFolderId else { return }
@@ -722,7 +722,7 @@ struct RuleListView: View {
                 } label: {
                     Label("New Rule", systemImage: "plus")
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .padding(.top, 8)
                 Menu {
                     ForEach(RuleTemplate.allCases) { template in
@@ -766,15 +766,15 @@ private struct RuleCard: View {
                 if isSelecting {
                     Button(action: onToggleSelected) {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 15))
-                            .foregroundStyle(isSelected ? ForelTheme.accent : ForelTheme.secondaryText)
+                            .font(.title3)
+                            .foregroundStyle(isSelected ? ForelTheme.accent : Color.secondary)
                     }
                     .buttonStyle(.plain)
                     .frame(width: 18, height: 24)
                 } else {
                     Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText.opacity(0.6))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary.opacity(0.6))
                         .frame(width: 18, height: 24)
                         .pointingHandCursor()
                 }
@@ -782,14 +782,14 @@ private struct RuleCard: View {
                 Button(action: isSelecting ? onToggleSelected : onToggleExpanded) {
                     HStack(spacing: 8) {
                         Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(ForelTheme.secondaryText.opacity(0.75))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.secondary.opacity(0.75))
                             .frame(width: 12)
 
                         ZStack {
                             Circle().fill(ForelTheme.accent.opacity(0.16))
                             Text("\(order)")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.subheadline.weight(.bold))
                                 .foregroundStyle(ForelTheme.accent)
                         }
                         .frame(width: 22, height: 22)
@@ -802,8 +802,8 @@ private struct RuleCard: View {
 
                 Toggle(isOn: enabledBinding) {
                     Text(localized(rule.enabled ? "Enabled" : "Disabled"))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(rule.enabled ? ForelTheme.accent : ForelTheme.secondaryText)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(rule.enabled ? ForelTheme.accent : Color.secondary)
                 }
                 .toggleStyle(.switch)
                 .tint(ForelTheme.accent)
@@ -812,11 +812,11 @@ private struct RuleCard: View {
                 Button(action: isSelecting ? onToggleSelected : onToggleExpanded) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(rule.name)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(ForelTheme.primaryText)
+                            .font(.headline)
+                            .foregroundStyle(Color.primary)
                         if let matchHint {
                             Text(matchHint)
-                                .font(.system(size: 10))
+                                .font(.caption)
                                 .foregroundStyle(ForelTheme.accent)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -832,8 +832,8 @@ private struct RuleCard: View {
                                 let totalRuns = stats.successCount + stats.failedCount
                                 if totalRuns > 0 {
                                     Text("\(totalRuns) run\(totalRuns == 1 ? "" : "s") (30d)")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(ForelTheme.secondaryText)
+                                        .font(.caption)
+                                        .foregroundStyle(Color.secondary)
                                         .help("Last 30 days: \(stats.successCount) successful, \(stats.failedCount) failed")
                                 }
                             }
@@ -848,14 +848,14 @@ private struct RuleCard: View {
                 Button(action: onEdit) {
                     Image(systemName: "pencil")
                 }
-                .buttonStyle(IconButtonStyle())
+                .buttonStyle(.bordered)
 
                 Button(role: .destructive) {
                     model.deleteRule(rule)
                 } label: {
                     Image(systemName: "trash")
                 }
-                .buttonStyle(IconButtonStyle(role: .destructive))
+                .buttonStyle(.bordered).tint(.red)
             }
             .padding(.vertical, 10)
             .padding(.horizontal, 12)
@@ -879,10 +879,10 @@ private struct RuleCard: View {
 
     private func metaPill(icon: String, text: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 9))
-            Text(text).font(.system(size: 10, weight: .medium))
+            Image(systemName: icon).font(.caption)
+            Text(text).font(.caption.weight(.medium))
         }
-        .foregroundStyle(ForelTheme.secondaryText)
+        .foregroundStyle(Color.secondary)
     }
 
 
@@ -946,16 +946,16 @@ struct RuleDetails: View {
     private func detailSection(label: String, rows: [RuleDetailRow], emptyText: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(label)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.secondary)
                 .frame(width: 22, alignment: .trailing)
                 .padding(.top, rows.isEmpty ? 1 : 6)
 
             VStack(alignment: .leading, spacing: 6) {
                 if rows.isEmpty {
                     Text(emptyText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .frame(minHeight: 24, alignment: .center)
                 } else {
                     ForEach(rows) { row in
@@ -969,12 +969,12 @@ struct RuleDetails: View {
     private func ruleDetailRow(_ row: RuleDetailRow) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: row.icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(ForelTheme.accent)
                 .frame(width: 14)
 
             Text(row.badge.uppercased())
-                .font(.system(size: 10, weight: .bold))
+                .font(.caption.weight(.bold))
                 .foregroundStyle(ForelTheme.accent)
                 .lineLimit(1)
                 .padding(.horizontal, 7)
@@ -989,15 +989,15 @@ struct RuleDetails: View {
                 )
 
             Text(row.title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .truncationMode(.middle)
 
             if let detail = row.detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.head)
             }
@@ -1181,11 +1181,11 @@ private struct PreviewSheet: View {
                     if result.reachedMatchLimit, let matchLimit = result.matchLimit {
                         HStack(spacing: 8) {
                             Image(systemName: "list.bullet.rectangle")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.callout.weight(.semibold))
                                 .foregroundStyle(ForelTheme.accent)
                             Text("Showing the first \(matchLimit) matches. Narrow the folder scope or conditions to see fewer results.")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(Color.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
@@ -1198,8 +1198,8 @@ private struct PreviewSheet: View {
 
                     if result.matches.isEmpty {
                         Text(emptyMessage)
-                            .font(.system(size: 12))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.callout)
+                            .foregroundStyle(Color.secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 40)
                     }
@@ -1210,7 +1210,7 @@ private struct PreviewSheet: View {
 
             HStack {
                 Spacer()
-                Button("Close", action: onClose).buttonStyle(SecondaryButtonStyle())
+                Button("Close", action: onClose).buttonStyle(.bordered)
             }
         }
         .padding(16)

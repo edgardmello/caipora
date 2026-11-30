@@ -63,7 +63,7 @@ struct EventLogView: View {
         let events = self.events
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                GlassField(placeholder: "Filter by file, rule or message", text: $searchText)
+                ForelTextField(placeholder: "Filter by file, rule or message", text: $searchText)
                     .frame(maxWidth: 260)
                 Picker("Show", selection: $filter) {
                     ForEach(Filter.allCases) { Text($0.label).tag($0) }
@@ -73,7 +73,7 @@ struct EventLogView: View {
                 .fixedSize()
                 Spacer()
                 Button("Clear…") { isConfirmingClear = true }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .disabled(model.eventLog.entries().isEmpty)
             }
 
@@ -97,8 +97,8 @@ struct EventLogView: View {
             }
 
             Text("Shows the last \(model.eventLog.capacity.formatted()) events since Forel opened. Nothing here is saved to disk.")
-                .font(.system(size: 10))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
         }
         .confirmationDialog("Clear the event log?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
             Button("Clear Event Log", role: .destructive) { model.eventLog.clear() }
@@ -111,16 +111,16 @@ struct EventLogView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "waveform.path.ecg")
-                .font(.system(size: 28))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.largeTitle)
+                .foregroundStyle(Color.secondary)
             Text(model.eventLog.entries().isEmpty ? "No events since Forel opened" : "No events match the filter")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color.primary)
             Text(model.paused
                  ? "Watching is paused. Resume it, or use Run Now, to see events here."
                  : "Files the watcher sees, and what your rules do with them, appear here as they happen.")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -135,7 +135,7 @@ private struct EventRow: View {
         if event.isError { return .orange }
         switch event.kind {
         case .rulesMatched, .runNow: return ForelTheme.accent
-        default: return ForelTheme.secondaryText
+        default: return Color.secondary
         }
     }
 
@@ -144,7 +144,7 @@ private struct EventRow: View {
             ZStack {
                 Circle().fill(tint.opacity(0.14))
                 Image(systemName: event.kind.iconSystemName)
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                     .foregroundStyle(tint)
             }
             .frame(width: 24, height: 24)
@@ -152,23 +152,23 @@ private struct EventRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(localized(event.kind.label))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Color.primary)
                     if let path = event.path {
                         Text((path as NSString).lastPathComponent)
-                            .font(.system(size: 12))
-                            .foregroundStyle(ForelTheme.primaryText)
+                            .font(.callout)
+                            .foregroundStyle(Color.primary)
                             .lineLimit(1)
                     }
                 }
                 Text(event.message)
-                    .font(.system(size: 11))
-                    .foregroundStyle(event.isError ? Color.orange : ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(event.isError ? Color.orange : Color.secondary)
                     .lineLimit(3)
                 if let path = event.path {
                     Text(path)
-                        .font(.system(size: 10))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(path)
@@ -178,8 +178,8 @@ private struct EventRow: View {
             Spacer(minLength: 8)
 
             Text(event.date.formatted(date: .omitted, time: .standard))
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Color.secondary)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)

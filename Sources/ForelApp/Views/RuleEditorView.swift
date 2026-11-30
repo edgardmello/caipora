@@ -116,7 +116,7 @@ struct RuleEditorView: View {
                     } label: {
                         Label("View as JSON", systemImage: "curlybraces")
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .help("Show this rule's scope, conditions and actions as JSON, to read or copy")
                     .sheet(isPresented: $showingJSON) {
                         RuleJSONSheet(rule: rule) { showingJSON = false }
@@ -147,9 +147,9 @@ struct RuleEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     SectionLabel(title: "Basics")
-                    GlassCard {
+                    ForelCard {
                         VStack(alignment: .leading, spacing: 14) {
-                            GlassField(placeholder: "Rule name", text: $rule.name)
+                            ForelTextField(placeholder: "Rule name", text: $rule.name)
                             if showsAdvanced {
                                 ScopeEditor(depth: $rule.recursionDepth)
                                 if model.folders.contains(where: { $0.id != rule.folderId }) {
@@ -181,7 +181,7 @@ struct RuleEditorView: View {
                         } label: {
                             Image(systemName: "plus")
                         }
-                        .buttonStyle(IconButtonStyle())
+                        .buttonStyle(.bordered)
                         .help("Add condition")
                         if showsAdvanced {
                             Button {
@@ -189,7 +189,7 @@ struct RuleEditorView: View {
                             } label: {
                                 Image(systemName: "rectangle.stack.badge.plus")
                             }
-                            .buttonStyle(IconButtonStyle())
+                            .buttonStyle(.bordered)
                             .help("Add a condition group — combine it with the others using all / any")
                         }
                     }
@@ -202,7 +202,7 @@ struct RuleEditorView: View {
                         .labelsHidden()
                         .pickerStyle(.segmented)
                     }
-                    GlassCard {
+                    ForelCard {
                         VStack(alignment: .leading, spacing: 12) {
                             if rule.conditions.isEmpty {
                                 placeholder("No conditions — this rule matches every file in scope.")
@@ -224,8 +224,8 @@ struct RuleEditorView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             SectionLabel(title: "Actions")
                             Text("Run from top to bottom")
-                                .font(.system(size: 11))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary)
                         }
                         Spacer()
                         Button {
@@ -233,9 +233,9 @@ struct RuleEditorView: View {
                         } label: {
                             Image(systemName: "plus")
                         }
-                        .buttonStyle(IconButtonStyle())
+                        .buttonStyle(.bordered)
                     }
-                    GlassCard {
+                    ForelCard {
                         VStack(alignment: .leading, spacing: 0) {
                             if rule.actions.isEmpty {
                                 placeholder("No actions yet — add at least one to make this rule do something.")
@@ -298,8 +298,8 @@ struct RuleEditorView: View {
                 }
                     .toggleStyle(.switch)
                     .tint(ForelTheme.accent)
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
                 Spacer()
                 ReviewRuleButton(rule: rule) { edit, count, reviewId in
                     // A new review replaces one whose rule was never saved.
@@ -312,13 +312,13 @@ struct RuleEditorView: View {
                 }
                 .disabled(model.isTestingRule)
                 Button("Test", action: runDryRun)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .disabled(model.isTestingRule || rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("Cancel") {
                     finishReview(.discarded)
                     onClose()
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 Button("Save") {
                     if hasValidationErrors {
                         revealValidationErrors()
@@ -335,7 +335,7 @@ struct RuleEditorView: View {
                         }
                     }
                 }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -565,8 +565,8 @@ struct RuleEditorView: View {
 
     private func placeholder(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11))
-            .foregroundStyle(ForelTheme.secondaryText)
+            .font(.subheadline)
+            .foregroundStyle(Color.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -578,7 +578,7 @@ private struct RuleValidationBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(ForelTheme.danger)
                 .frame(width: 16, height: 16)
                 .padding(.top, 1)
@@ -586,7 +586,7 @@ private struct RuleValidationBanner: View {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(messages.enumerated()), id: \.offset) { _, message in
                     Text(message)
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(ForelTheme.danger)
                         .textSelection(.enabled)
                         .lineLimit(2)
@@ -647,7 +647,7 @@ private struct ScopeEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 16) {
-                Text("Scope").font(.system(size: 12)).foregroundStyle(ForelTheme.secondaryText)
+                Text("Scope").font(.callout).foregroundStyle(Color.secondary)
                 Spacer()
                 Picker("", selection: modeBinding) {
                     Text("Current folder").tag(0)
@@ -660,28 +660,28 @@ private struct ScopeEditor: View {
 
             if depth != 0 {
                 HStack(spacing: 10) {
-                    Text("Depth").font(.system(size: 12)).foregroundStyle(ForelTheme.secondaryText)
-                    GlassField(placeholder: "1", text: depthTextBinding)
+                    Text("Depth").font(.callout).foregroundStyle(Color.secondary)
+                    ForelTextField(placeholder: "1", text: depthTextBinding)
                         .frame(width: 72)
                         .disabled(depth == nil)
                     Toggle("All levels", isOn: allLevelsBinding)
                         .toggleStyle(.checkbox)
-                        .font(.system(size: 12))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout)
+                        .foregroundStyle(Color.primary)
                     Text(scopeSummary)
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                     Spacer()
                 }
 
                 if depth == nil {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .font(.subheadline)
                             .foregroundStyle(Color.orange)
                         Text("All levels can slow execution in folders with many files. Use with caution.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.leading, 52)
@@ -738,7 +738,7 @@ private struct ConditionGroupCard: View {
                         Button(role: .destructive, action: onDeleteGroup) {
                             Image(systemName: "xmark.bin")
                         }
-                        .buttonStyle(IconButtonStyle())
+                        .buttonStyle(.bordered)
                         .help("Delete this condition group")
                     }
                 }
@@ -750,10 +750,10 @@ private struct ConditionGroupCard: View {
             }
             Button(action: onAddCondition) {
                 Label("Add condition", systemImage: "plus")
-                    .font(.system(size: 11))
+                    .font(.subheadline)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(ForelTheme.secondaryText)
+            .foregroundStyle(Color.secondary)
         }
         .padding(showsModePicker || showsDelete ? 12 : 0)
         .background(
@@ -792,14 +792,14 @@ private struct ConditionRow: View {
                 Button(role: .destructive, action: onDelete) {
                     Image(systemName: "minus")
                 }
-                .buttonStyle(IconButtonStyle(role: .destructive))
+                .buttonStyle(.bordered).tint(.red)
                 .frame(width: 28)
             }
 
             if let helpText = rowHelpText {
                 Text(helpText)
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .padding(.leading, 2)
             }
         }
@@ -824,7 +824,7 @@ private struct ConditionRow: View {
         case .regex:
             RegexValueEditor(value: $condition.value)
         case .text:
-            GlassField(
+            ForelTextField(
                 placeholder: condition.kind == .aiClassification ? "Description, e.g. a bank slip (boleto)" : "Value",
                 text: $condition.value
             )
@@ -1041,14 +1041,14 @@ private struct RuleSelectMenu<Content: View>: View {
         } label: {
             HStack(spacing: 6) {
                 Text(localized(title))
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.secondary)
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
@@ -1080,10 +1080,10 @@ private struct RegexValueEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            GlassField(placeholder: "Regex pattern", text: $value)
+            ForelTextField(placeholder: "Regex pattern", text: $value)
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.system(size: 10))
+                    .font(.caption)
                     .foregroundStyle(ForelTheme.danger)
             }
         }
@@ -1120,7 +1120,7 @@ private struct RelativeDateValueEditor: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            GlassField(placeholder: parts.number, text: numberBinding)
+            ForelTextField(placeholder: parts.number, text: numberBinding)
                 .frame(width: 72)
             StringSelectMenu(selection: unitBinding, options: units)
             .frame(width: 120)
@@ -1184,7 +1184,7 @@ private struct SizeValueEditor: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            GlassField(placeholder: "0", text: numberBinding)
+            ForelTextField(placeholder: "0", text: numberBinding)
                 .frame(width: 90)
             StringSelectMenu(selection: unitBinding, options: ["bytes", "KB", "MB", "GB"])
             .frame(width: 110)
@@ -1219,7 +1219,7 @@ private struct NumberValueEditor: View {
     @Binding var value: String
 
     var body: some View {
-        GlassField(placeholder: "0", text: Binding(
+        ForelTextField(placeholder: "0", text: Binding(
             get: { value },
             set: { value = $0.filter { $0.isNumber || $0 == "." } }
         ))
@@ -1232,9 +1232,9 @@ private struct SpotlightMetadataValueEditor: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            GlassField(placeholder: "kMDItemAuthors", text: keyBinding)
+            ForelTextField(placeholder: "kMDItemAuthors", text: keyBinding)
                 .frame(width: 180)
-            GlassField(placeholder: "Value", text: matchValueBinding)
+            ForelTextField(placeholder: "Value", text: matchValueBinding)
         }
     }
 
@@ -1270,15 +1270,15 @@ private struct AppPickerField: View {
                 iconView
                 TextField("App name", text: $value)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body)
+                    .foregroundStyle(Color.primary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ForelTheme.surface))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
 
-            Button("Choose…", action: choose).buttonStyle(SecondaryButtonStyle())
+            Button("Choose…", action: choose).buttonStyle(.bordered)
         }
     }
 
@@ -1289,8 +1289,8 @@ private struct AppPickerField: View {
                 .frame(width: 16, height: 16)
         } else {
             Image(systemName: "app.dashed")
-                .font(.system(size: 12))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.callout)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 16, height: 16)
         }
     }
@@ -1311,15 +1311,15 @@ private struct ApplicationPathPickerField: View {
                 iconView
                 TextField("Application", text: $path)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body)
+                    .foregroundStyle(Color.primary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ForelTheme.surface))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
 
-            Button("Choose…", action: choose).buttonStyle(SecondaryButtonStyle())
+            Button("Choose…", action: choose).buttonStyle(.bordered)
         }
     }
 
@@ -1330,8 +1330,8 @@ private struct ApplicationPathPickerField: View {
                 .frame(width: 16, height: 16)
         } else {
             Image(systemName: "app.dashed")
-                .font(.system(size: 12))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.callout)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 16, height: 16)
         }
     }
@@ -1358,8 +1358,8 @@ private struct FilePickerField: View {
             HStack(spacing: 6) {
                 iconView
                 Text(path.isEmpty ? placeholder : (path as NSString).lastPathComponent)
-                    .font(.system(size: 12))
-                    .foregroundStyle(path.isEmpty ? ForelTheme.secondaryText : ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(path.isEmpty ? Color.secondary : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(path)
@@ -1370,13 +1370,13 @@ private struct FilePickerField: View {
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ForelTheme.surface))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
 
-            Button("Choose…", action: choose).buttonStyle(SecondaryButtonStyle())
+            Button("Choose…", action: choose).buttonStyle(.bordered)
 
             if FileManager.default.fileExists(atPath: path) {
                 Button(action: open) {
                     Image(systemName: editor == nil ? "folder" : "arrow.up.forward.app")
                 }
-                .buttonStyle(IconButtonStyle())
+                .buttonStyle(.bordered)
                 .help(editor.map { String(localized: "Open in \($0.name)") } ?? "Show in Finder")
             }
         }
@@ -1389,8 +1389,8 @@ private struct FilePickerField: View {
                 .frame(width: 16, height: 16)
         } else {
             Image(systemName: systemImage)
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 16, height: 16)
         }
     }
@@ -1457,7 +1457,7 @@ private struct ActionRow: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(spacing: 2) {
                 Text("\(order)")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(ForelTheme.accent)
                     .frame(width: 18, height: 18)
                     .background(Circle().fill(ForelTheme.accent.opacity(0.14)))
@@ -1475,14 +1475,14 @@ private struct ActionRow: View {
                     .disabled(!canMoveDown)
                     .help("Move action later")
                 }
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.secondary)
             }
             .frame(width: 40)
 
             Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(ForelTheme.secondaryText.opacity(0.75))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.secondary.opacity(0.75))
                 .frame(width: 16)
                 .contentShape(Rectangle())
                 .onDrag(dragProvider)
@@ -1502,7 +1502,7 @@ private struct ActionRow: View {
                 } label: {
                     Image(systemName: "ellipsis")
                 }
-                .buttonStyle(IconButtonStyle())
+                .buttonStyle(.bordered)
                 .help("Action options")
                 .frame(width: 28)
                 .popover(isPresented: $showingOptions, arrowEdge: .bottom) {
@@ -1517,7 +1517,7 @@ private struct ActionRow: View {
             Button(role: .destructive, action: onDelete) {
                 Image(systemName: "minus")
             }
-            .buttonStyle(IconButtonStyle(role: .destructive))
+            .buttonStyle(.bordered).tint(.red)
             .frame(width: 28)
         }
         .padding(14)
@@ -1534,13 +1534,13 @@ private struct ActionRow: View {
         case .rename:
             RenamePatternEditor(pattern: paramBinding(ActionParam.pattern), cleanFileName: action.params[ActionParam.cleanFileName]?.boolValue == true)
         case .sortIntoSubfolder:
-            GlassField(placeholder: "Subfolder path, e.g. Today or {year}/{month}", text: paramBinding(ActionParam.subfolder))
+            ForelTextField(placeholder: "Subfolder path, e.g. Today or {year}/{month}", text: paramBinding(ActionParam.subfolder))
         case .upload:
             VStack(alignment: .leading, spacing: 6) {
-                GlassField(placeholder: "FTP, SFTP, or WebDAV destination URL", text: paramBinding(ActionParam.uploadURL))
+                ForelTextField(placeholder: "FTP, SFTP, or WebDAV destination URL", text: paramBinding(ActionParam.uploadURL))
                 Text("A password typed in the URL (user:password@host) is saved in your Keychain when you save the rule, not in Forel's database.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .addTag, .removeTag:
@@ -1549,10 +1549,10 @@ private struct ActionRow: View {
             ColorLabelPicker(selection: paramBinding(ActionParam.color), allowNone: true)
         case .addComment:
             VStack(alignment: .leading, spacing: 6) {
-                GlassField(placeholder: "Finder comment", text: paramBinding(ActionParam.comment))
+                ForelTextField(placeholder: "Finder comment", text: paramBinding(ActionParam.comment))
                 Text("Supports the same tokens as rename patterns — {name} and {content:REGEX} captures from the document's text")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
             }
         case .toggleExtension:
             actionDescription("Shows or hides the filename extension")
@@ -1608,8 +1608,8 @@ private struct ActionRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text("Library:")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .frame(width: 52, alignment: .trailing)
                     LibraryTypePicker(selection: libTypeBinding)
                 }
@@ -1617,8 +1617,8 @@ private struct ActionRow: View {
                     let app = libType == .music ? "Music" : "TV"
                     HStack(spacing: 6) {
                         Text("Playlist:")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .frame(width: 52, alignment: .trailing)
                         PlaylistPicker(selection: paramBinding(ActionParam.targetPlaylist), app: app)
                             .id(app)
@@ -1626,8 +1626,8 @@ private struct ActionRow: View {
                 } else if libType == .photos {
                     HStack(spacing: 6) {
                         Text("Album:")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .frame(width: 52, alignment: .trailing)
                         AlbumPicker(selection: paramBinding(ActionParam.targetPlaylist))
                     }
@@ -1635,8 +1635,8 @@ private struct ActionRow: View {
             }
         case .uncompress:
             Text("ZIP archives only")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .frame(minHeight: 32, alignment: .center)
         case .runRulesOnFolderContents:
             actionDescription("Runs the full rule list on items inside this folder")
@@ -1644,16 +1644,16 @@ private struct ActionRow: View {
             actionDescription("Stops this item from matching later rules")
         case .pause:
             HStack(spacing: 8) {
-                GlassField(placeholder: "1", text: pauseSecondsBinding)
+                ForelTextField(placeholder: "1", text: pauseSecondsBinding)
                     .frame(width: 72)
                 Text("seconds")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.secondary)
             }
         case .displayNotification:
             VStack(alignment: .leading, spacing: 6) {
-                GlassField(placeholder: "Notification title (optional)", text: paramBinding(ActionParam.notificationTitle))
-                GlassField(placeholder: "Notification message (optional)", text: paramBinding(ActionParam.notificationBody))
+                ForelTextField(placeholder: "Notification title (optional)", text: paramBinding(ActionParam.notificationTitle))
+                ForelTextField(placeholder: "Notification message (optional)", text: paramBinding(ActionParam.notificationBody))
             }
         case .convertImage:
             HStack(spacing: 8) {
@@ -1664,13 +1664,13 @@ private struct ActionRow: View {
                 )
                 .frame(width: 96)
                 Text("max")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.secondaryText)
-                GlassField(placeholder: "any size", text: paramBinding(ActionParam.maxDimension))
+                    .font(.callout)
+                    .foregroundStyle(Color.secondary)
+                ForelTextField(placeholder: "any size", text: paramBinding(ActionParam.maxDimension))
                     .frame(width: 84)
                 Text("px")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.secondary)
             }
         case .compressPDF:
             actionDescription("Shrinks the PDF's images; the original goes to the Trash")
@@ -1678,16 +1678,16 @@ private struct ActionRow: View {
             actionDescription("Adds selectable text to scanned pages with on-device OCR")
         case .moveToTrash, .delete:
             Text("No parameters")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .frame(minHeight: 32, alignment: .center)
         }
     }
 
     private func actionDescription(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11))
-            .foregroundStyle(ForelTheme.secondaryText)
+            .font(.subheadline)
+            .foregroundStyle(Color.secondary)
             .frame(minHeight: 32, alignment: .center)
     }
 
@@ -1799,7 +1799,7 @@ private struct ActionRow: View {
             }
             Text("Runs once per matching file. \(source == .file ? fileHelp : help) Dry Run doesn't run scripts, and changes made by a script can't be undone.")
                 .font(.caption)
-                .foregroundStyle(ForelTheme.secondaryText)
+                .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
@@ -1840,8 +1840,8 @@ private struct ActionOptionsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Options")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.headline)
+                .foregroundStyle(Color.primary)
 
             switch action.kind {
             case .runShortcut:
@@ -1860,8 +1860,8 @@ private struct ActionOptionsView: View {
                 shellOptions
             default:
                 Text("No options for this action.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
@@ -1870,8 +1870,8 @@ private struct ActionOptionsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: passFileToApplicationBinding) {
                 Text("Pass matched file to app")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
             }
             .toggleStyle(.switch)
             .controlSize(.small)
@@ -1885,8 +1885,8 @@ private struct ActionOptionsView: View {
             : MoveConflictResolution.allCases.map(\.rawValue)
         return VStack(alignment: .leading, spacing: 6) {
             Text("If a file already exists")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.secondary)
 
             StringSelectMenu(
                 selection: paramBinding(ActionParam.onConflict, defaultValue: defaultResolution),
@@ -1900,8 +1900,8 @@ private struct ActionOptionsView: View {
     private var shortcutOptions: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Input")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.secondary)
 
             StringSelectMenu(
                 selection: paramBinding(ActionParam.shortcutInputMode, defaultValue: ShortcutInputMode.matchedFile.rawValue),
@@ -1916,8 +1916,8 @@ private struct ActionOptionsView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Direction")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.secondary)
 
                 StringSelectMenu(
                     selection: paramBinding(ActionParam.syncDirection, defaultValue: SyncDirection.twoWay.rawValue),
@@ -1929,8 +1929,8 @@ private struct ActionOptionsView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Deletes")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.secondary)
 
                 StringSelectMenu(
                     selection: paramBinding(ActionParam.syncDeletePolicy, defaultValue: SyncDeletePolicy.moveToTrash.rawValue),
@@ -1946,8 +1946,8 @@ private struct ActionOptionsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: cleanNameBinding) {
                 Text("Clean file name")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
             }
             .toggleStyle(.switch)
             .controlSize(.small)
@@ -1957,8 +1957,8 @@ private struct ActionOptionsView: View {
     private var shellOptions: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Shell")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.secondary)
 
             StringSelectMenu(
                 selection: Binding(
@@ -1973,8 +1973,8 @@ private struct ActionOptionsView: View {
             Text(ScriptSource.of(action) == .file
                  ? "Applies to embedded scripts. A script file runs with the interpreter in its #! line."
                  : "Your login shell reads your profile, so tools you added to your PATH there are found. Homebrew's folders are always added to PATH.")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1983,16 +1983,16 @@ private struct ActionOptionsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: keepOriginalBinding) {
                 Text("Keep the original")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
             }
             .toggleStyle(.switch)
             .controlSize(.small)
             Text(ActionExecutor.keepsOriginal(action)
                  ? "The converted copy is saved next to the original, and later actions apply to the copy."
                  : "The original goes to the Trash once the converted file is saved. Undo puts it back.")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -2054,7 +2054,7 @@ private struct ShortcutPicker: View {
     var body: some View {
         HStack(spacing: 8) {
             if shortcuts.isEmpty {
-                GlassField(placeholder: isLoading ? "Loading shortcuts..." : "Shortcut name", text: $selection)
+                ForelTextField(placeholder: isLoading ? "Loading shortcuts..." : "Shortcut name", text: $selection)
             } else {
                 StringSelectMenu(selection: shortcutBinding, options: shortcutOptions)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2063,7 +2063,7 @@ private struct ShortcutPicker: View {
             Button(action: loadShortcuts) {
                 Image(systemName: "arrow.clockwise")
             }
-            .buttonStyle(IconButtonStyle())
+            .buttonStyle(.bordered)
             .help("Refresh shortcuts")
         }
         .task {
@@ -2227,8 +2227,8 @@ private struct TagTokensEditor: View {
                     }
                     TextField(placeholder, text: $draft)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.body)
+                        .foregroundStyle(Color.primary)
                         .focused($isFocused)
                         .frame(minWidth: 90)
                         .onSubmit(addDraftTag)
@@ -2242,7 +2242,7 @@ private struct TagTokensEditor: View {
             Button(action: addDraftTag) {
                 Image(systemName: "return")
             }
-            .buttonStyle(IconButtonStyle())
+            .buttonStyle(.bordered)
             .help("Add tag")
         }
         .onAppear { isFocused = true }
@@ -2267,21 +2267,21 @@ private struct TagTokensEditor: View {
     private func tagChip(_ tag: String) -> some View {
         HStack(spacing: 5) {
             Text(tag)
-                .font(.system(size: 12, weight: .medium))
+                .font(.callout.weight(.medium))
             Button {
                 removeTag(tag)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.caption.weight(.bold))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(ForelTheme.secondaryText)
+            .foregroundStyle(Color.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Capsule().fill(ForelTheme.accent.opacity(0.18)))
         .overlay(Capsule().strokeBorder(ForelTheme.accent.opacity(0.35)))
-        .foregroundStyle(ForelTheme.primaryText)
+        .foregroundStyle(Color.primary)
     }
 }
 
@@ -2303,8 +2303,8 @@ private struct DestinationFolderField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                GlassField(placeholder: "Destination folder, e.g. ~/Downloads/Backup/{year}-{month}", text: $path)
-                Button("Choose…", action: choose).buttonStyle(SecondaryButtonStyle())
+                ForelTextField(placeholder: "Destination folder, e.g. ~/Downloads/Backup/{year}-{month}", text: $path)
+                Button("Choose…", action: choose).buttonStyle(.bordered)
             }
 
             if hasDestination {
@@ -2320,8 +2320,8 @@ private struct DestinationFolderField: View {
 
             if !preview.isEmpty {
                 Text(preview)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
@@ -2352,12 +2352,12 @@ private struct DestinationFolderField: View {
             toggle(token.placeholder)
         } label: {
             Text(token.label)
-                .font(.system(size: 12, weight: .medium))
+                .font(.callout.weight(.medium))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(isActive ? ForelTheme.accent.opacity(0.22) : ForelTheme.surface))
                 .overlay(Capsule().strokeBorder(isActive ? ForelTheme.accent : ForelTheme.surfaceBorder))
-                .foregroundStyle(isActive ? ForelTheme.accent : ForelTheme.secondaryText)
+                .foregroundStyle(isActive ? ForelTheme.accent : Color.secondary)
         }
         .buttonStyle(.plain)
     }
@@ -2421,7 +2421,7 @@ private struct RenamePatternEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            GlassField(placeholder: "Pattern, e.g. {name}-{current_date}.{extension}", text: $pattern)
+            ForelTextField(placeholder: "Pattern, e.g. {name}-{current_date}.{extension}", text: $pattern)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -2433,17 +2433,17 @@ private struct RenamePatternEditor: View {
             }
 
             Text("Append to {content:…} captures: |title, |upper, |lower, or |pad2–|pad9 to zero-pad page numbers")
-                .font(.system(size: 10))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
 
             Text("Named groups in a condition's regex, like (?<owner>.+), can be used here as {owner}")
-                .font(.system(size: 10))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
 
             if !preview.isEmpty {
                 Text(preview)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
@@ -2474,12 +2474,12 @@ private struct RenamePatternEditor: View {
             toggle(token.placeholder)
         } label: {
             Text(token.label)
-                .font(.system(size: 12, weight: .medium))
+                .font(.callout.weight(.medium))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(isActive ? ForelTheme.accent.opacity(0.22) : ForelTheme.surface))
                 .overlay(Capsule().strokeBorder(isActive ? ForelTheme.accent : ForelTheme.surfaceBorder))
-                .foregroundStyle(isActive ? ForelTheme.accent : ForelTheme.secondaryText)
+                .foregroundStyle(isActive ? ForelTheme.accent : Color.secondary)
         }
         .buttonStyle(.plain)
     }

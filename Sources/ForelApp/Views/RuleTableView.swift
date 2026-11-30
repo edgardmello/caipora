@@ -62,8 +62,8 @@ struct RuleTableView: View {
     private var selectionBar: some View {
         HStack(spacing: 6) {
             Text(selection.isEmpty ? String(localized: "\(rules.count) rule\(rules.count == 1 ? "" : "s")") : String(localized: "\(selection.count) selected"))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.secondary)
                 .padding(.leading, 4)
 
             Spacer()
@@ -79,7 +79,7 @@ struct RuleTableView: View {
                     .disabled(selectedRules.isEmpty)
             }
             .buttonStyle(.borderless)
-            .font(.system(size: 12))
+            .font(.callout)
 
             Divider().frame(height: 14).padding(.horizontal, 2)
 
@@ -87,7 +87,7 @@ struct RuleTableView: View {
                 showsInspector.toggle()
             } label: {
                 Image(systemName: "sidebar.right")
-                    .foregroundStyle(showsInspector ? ForelTheme.accent : ForelTheme.secondaryText)
+                    .foregroundStyle(showsInspector ? ForelTheme.accent : Color.secondary)
             }
             .buttonStyle(.borderless)
             .help(showsInspector ? "Hide the inspector" : "Show the inspector")
@@ -100,8 +100,8 @@ struct RuleTableView: View {
         Table(rules, selection: $selection) {
             TableColumn("#") { rule in
                 Text("\(orderById[rule.id] ?? 0)")
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Color.secondary)
             }
             .width(24)
 
@@ -109,18 +109,18 @@ struct RuleTableView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         Text(rule.name)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.callout.weight(.medium))
                             .lineLimit(1)
                         if let linked = model.linkedFolderCounts[rule.id] {
                             Image(systemName: "link")
-                                .font(.system(size: 10))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.caption)
+                                .foregroundStyle(Color.secondary)
                                 .help("Shared with \(linked) other folder\(linked == 1 ? "" : "s")")
                         }
                     }
                     if let hint = matchHints[rule.id] {
                         Text(hint)
-                            .font(.system(size: 10))
+                            .font(.caption)
                             .foregroundStyle(ForelTheme.accent)
                             .lineLimit(1)
                     }
@@ -139,8 +139,8 @@ struct RuleTableView: View {
 
             TableColumn("If") { rule in
                 Text(RuleSummary.conditions(rule))
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .help(RuleSummary.conditions(rule))
             }
@@ -148,8 +148,8 @@ struct RuleTableView: View {
 
             TableColumn("Then") { rule in
                 Text(RuleSummary.actions(rule))
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .help(RuleSummary.actions(rule))
             }
@@ -160,11 +160,11 @@ struct RuleTableView: View {
                 let runs = (stats?.successCount ?? 0) + (stats?.failedCount ?? 0)
                 HStack(spacing: 3) {
                     Text(runs == 0 ? "—" : "\(runs)")
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(Color.secondary)
                     if let failed = stats?.failedCount, failed > 0 {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 9))
+                            .font(.caption)
                             .foregroundStyle(.orange)
                     }
                 }
@@ -214,8 +214,8 @@ private struct RuleInspector: View {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(rule.name)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(ForelTheme.primaryText)
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(Color.primary)
                                 .textSelection(.enabled)
                             Spacer()
                             Toggle("", isOn: Binding(get: { rule.enabled }, set: { model.toggleRule(rule, enabled: $0) }))
@@ -240,14 +240,14 @@ private struct RuleInspector: View {
                             } label: {
                                 Label("Edit", systemImage: "pencil")
                             }
-                            .buttonStyle(PrimaryButtonStyle())
+                            .buttonStyle(.borderedProminent)
 
                             Button {
                                 model.copyShareLink(for: rule)
                             } label: {
                                 Label("Share Link", systemImage: "link")
                             }
-                            .buttonStyle(SecondaryButtonStyle())
+                            .buttonStyle(.bordered)
                         }
                     }
                     .padding(14)
@@ -256,14 +256,14 @@ private struct RuleInspector: View {
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "sidebar.right")
-                        .font(.system(size: 22))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.title)
+                        .foregroundStyle(Color.secondary)
                     Text(selectionCount > 1 ? String(localized: "\(selectionCount) rules selected") : String(localized: "No rule selected"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Color.primary)
                     Text(selectionCount > 1 ? "Use the bar above to change them together." : "Select a rule to see what it does.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -277,16 +277,16 @@ private struct RuleInspector: View {
     private func infoRow(_ icon: String, _ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 14)
             Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 84, alignment: .leading)
             Text(value)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
         }
     }

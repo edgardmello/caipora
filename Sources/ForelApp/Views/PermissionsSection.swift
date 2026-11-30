@@ -32,7 +32,7 @@ struct PermissionsSection: View {
 
     var body: some View {
         SectionLabel(title: "Permissions")
-        GlassCard {
+        ForelCard {
             FullDiskAccessRow(status: fullDiskStatus, onCheck: {
                 fullDiskStatus = PermissionsChecker.fullDiskAccessStatus()
             })
@@ -103,10 +103,10 @@ private struct FullDiskAccessRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Full Disk Access").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                Text("Full Disk Access").font(.headline).foregroundStyle(Color.primary)
                 Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
@@ -114,9 +114,9 @@ private struct FullDiskAccessRow: View {
             PermissionStatusBadge(status: status)
             if status != .granted {
                 Button("Open Settings") { SystemSettings.openPrivacyPane(.fullDiskAccess) }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 Button("Check Again", action: onCheck)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
             }
         }
         .padding(.vertical, 10)
@@ -140,20 +140,20 @@ private struct PhotosPermissionRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Photos").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                Text("Photos").font(.headline).foregroundStyle(Color.primary)
                 Text("Needed by the Import to Library action when importing photos or videos.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
             Spacer()
             PermissionStatusBadge(status: status)
             switch status {
             case .unknown:
                 Button("Request Access", action: onRequest)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
             case .denied, .restricted:
                 Button("Open Settings") { SystemSettings.openPrivacyPane(.photos) }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
             case .granted:
                 EmptyView()
             }
@@ -172,10 +172,10 @@ private struct AutomationPermissionRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(appName) automation").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                Text("\(appName) automation").font(.headline).foregroundStyle(Color.primary)
                 Text("Needed by the Import to Library action when importing into \(appName).")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
             Spacer()
             if isChecking {
@@ -188,14 +188,14 @@ private struct AutomationPermissionRow: View {
                 EmptyView()
             case .denied, .restricted:
                 Button("Open Settings") { SystemSettings.openPrivacyPane(.automation) }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 Button("Check Again", action: onCheck)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .disabled(isChecking)
                     .help("Talks to \(appName) to verify automation access — launches it if it isn't already running.")
             case .unknown:
                 Button("Check Access", action: onCheck)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .disabled(isChecking)
                     .help("Talks to \(appName) to verify automation access — launches it if it isn't already running.")
             }
@@ -210,7 +210,7 @@ private struct PermissionStatusBadge: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: 10, weight: .medium))
+            .font(.caption.weight(.medium))
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

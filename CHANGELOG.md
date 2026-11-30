@@ -8,6 +8,8 @@ All notable changes to Forel are documented here. Format loosely follows
 ### Changed
 
 - Forel now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
+- Forel now requires macOS 26 Tahoe or later.
+- Forel's interface now uses the macOS fonts and colours throughout, so it follows the system appearance, accent colour and Increase Contrast setting. The accent colour setting defaults to System; the eight presets remain available.
 
 ## [1.4.0] - 2026-11-28
 
