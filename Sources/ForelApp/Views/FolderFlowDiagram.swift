@@ -61,10 +61,10 @@ struct FolderFlowDiagram: View {
         let (title, icon, isWatched) = describe(box.kind)
         HStack(spacing: 6) {
             Image(systemName: icon)
-                .foregroundStyle(isWatched ? ForelTheme.accent : ForelTheme.secondaryText)
+                .foregroundStyle(isWatched ? ForelTheme.accent : Color.secondary)
             Text(title)
-                .font(.system(size: 12, weight: isWatched ? .semibold : .regular))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.callout.weight(isWatched ? .semibold : .regular))
+                .foregroundStyle(Color.primary)
                 .lineLimit(2)
                 .truncationMode(.middle)
             Spacer(minLength: 0)

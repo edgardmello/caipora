@@ -29,13 +29,13 @@ struct AutomationSettingsPane: View {
     var body: some View {
         Group {
             SectionLabel(title: "Re-check rules")
-            GlassCard {
+            ForelCard {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Re-check").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                        Text("Re-check").font(.headline).foregroundStyle(Color.primary)
                         Text("For rules using “is older than”, “is within the last” or “Date last matched”")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
@@ -62,7 +62,7 @@ struct AutomationSettingsPane: View {
             }
 
             SectionLabel(title: "Trash")
-            GlassCard {
+            ForelCard {
                 trashLimitRow(
                     title: "Delete items in the Trash after",
                     isOn: model.trashCleanupPolicy.maxAgeDays != nil,
@@ -90,8 +90,8 @@ struct AutomationSettingsPane: View {
                 )
                 Divider().overlay(ForelTheme.divider).padding(.leading, 14)
                 Text("Items Forel removes from the Trash are deleted permanently and listed in Activity. Forel checks every hour.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 10)
                     .padding(.horizontal, 14)
@@ -99,16 +99,16 @@ struct AutomationSettingsPane: View {
                     Divider().overlay(ForelTheme.divider).padding(.leading, 14)
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(.orange)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(message)
-                                .font(.system(size: 11))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                             Button("Open Full Disk Access Settings…") { Self.openFullDiskAccessSettings() }
-                                .font(.system(size: 11))
+                                .font(.subheadline)
                         }
                     }
                     .padding(.vertical, 8)
@@ -117,21 +117,21 @@ struct AutomationSettingsPane: View {
             }
 
             SectionLabel(title: "Links")
-            GlassCard {
+            ForelCard {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Shortcuts (Open URLs), Raycast, Alfred and scripts can control Forel with these links:")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(ForelURLCommand.examples, id: \.url) { example in
                         VStack(alignment: .leading, spacing: 1) {
                             Text(example.url)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(ForelTheme.primaryText)
+                                .font(.system(.callout, design: .monospaced))
+                                .foregroundStyle(Color.primary)
                                 .textSelection(.enabled)
                             Text(example.summary)
-                                .font(.system(size: 11))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary)
                         }
                     }
                 }
@@ -174,7 +174,7 @@ struct AutomationSettingsPane: View {
         toggle: @escaping (Bool, Int) -> TrashCleanupPolicy
     ) -> some View {
         HStack(spacing: 10) {
-            Text(localized(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+            Text(localized(title)).font(.headline).foregroundStyle(Color.primary)
             Spacer()
             Stepper(
                 "\(value) \(unit(value))",
@@ -186,13 +186,15 @@ struct AutomationSettingsPane: View {
                 }),
                 in: range
             )
-            .font(.system(size: 12))
+            .font(.callout)
             .fixedSize()
             .disabled(!isOn)
-            ForelSwitch(isOn: Binding(get: { isOn }, set: { enabled in
+            Toggle(localized(title), isOn: Binding(get: { isOn }, set: { enabled in
                 let policy = toggle(enabled, value)
                 if enabled { confirm(policy) } else { model.setTrashCleanupPolicy(policy) }
-            }), compact: true)
+            }))
+            .toggleStyle(.switch)
+            .labelsHidden()
             .disabled(isPreparing)
         }
         .padding(.vertical, 10)

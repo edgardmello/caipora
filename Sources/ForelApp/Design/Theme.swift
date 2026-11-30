@@ -17,26 +17,35 @@
 import SwiftUI
 import AppKit
 
-/// Glass palette for the menu-bar quick panel and main window. Colours are
-/// dynamic so the user's Light/Dark/System setting can drive every view.
+/// Forel's semantic colours. Each one is a system colour, so every view
+/// follows the Light/Dark appearance, Increase Contrast and Reduce
+/// Transparency without per-view work. Text has no token of its own: views
+/// use the system text styles (`.primary`, `.secondary`) directly, which
+/// also follow the user's accent colour.
 @MainActor
 enum ForelTheme {
-    static let background = Color(light: NSColor(red: 0.94, green: 0.95, blue: 0.97, alpha: 1),
-                                  dark: NSColor(red: 0.07, green: 0.07, blue: 0.10, alpha: 1))
-    /// Mutable so the user can change it from Settings; defaults to the same
-    static var accent: Color = AccentPreset.blue.color
-    static let success = Color(red: 0.20, green: 0.78, blue: 0.35)
-    static let danger = Color(red: 1.0, green: 0.27, blue: 0.23)
-    static let primaryText = Color(light: NSColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 1),
-                                   dark: .white)
-    static let secondaryText = Color(light: NSColor(red: 0.38, green: 0.40, blue: 0.46, alpha: 1),
-                                     dark: NSColor(white: 1, alpha: 0.55))
-    static let divider = Color(light: NSColor(white: 0, alpha: 0.08),
-                               dark: NSColor(white: 1, alpha: 0.08))
-    static let surface = Color(light: NSColor(white: 1, alpha: 0.72),
-                               dark: NSColor(white: 1, alpha: 0.045))
-    static let surfaceBorder = Color(light: NSColor(white: 0, alpha: 0.08),
-                                     dark: NSColor(white: 1, alpha: 0.06))
+    /// The window background, as AppKit draws it.
+    static let background = Color(nsColor: .windowBackgroundColor)
+    /// Filled container behind grouped content — the same level native
+    /// grouped forms and settings panes use for their cards.
+    static let surface = Color(nsColor: .controlBackgroundColor)
+    /// Hairline around a `surface` container or input field.
+    static let surfaceBorder = Color(nsColor: .separatorColor)
+    /// Hairline between rows.
+    static let divider = Color(nsColor: .separatorColor)
+    static let success = Color.green
+    static let danger = Color.red
+
+    /// Translucent equivalents for the menu-bar quick panel, which floats on
+    /// a system material: an opaque card would read as a block on it.
+    static let panelSurface = Color(light: NSColor(white: 1, alpha: 0.72),
+                                    dark: NSColor(white: 1, alpha: 0.045))
+    static let panelSurfaceBorder = Color(light: NSColor(white: 0, alpha: 0.08),
+                                          dark: NSColor(white: 1, alpha: 0.06))
+
+    /// Mutable so the user can pick a preset in Settings. Defaults to the
+    /// accent colour chosen in System Settings.
+    static var accent: Color = AccentPreset.default.color
 
     static func apply(_ preset: AccentPreset) {
         accent = preset.color
@@ -52,15 +61,17 @@ private extension Color {
     }
 }
 
-/// Named accent colour choices offered in Settings, in the same spirit as
-/// exactly (`--accent: #0a84ff`).
+/// Named accent colour choices offered in Settings. `system` follows the
+/// accent colour set in System Settings and is the default; the others are
+/// Forel's own fixed colours, kept as overrides for anyone who picked one.
 enum AccentPreset: String, CaseIterable, Identifiable {
-    case blue, purple, pink, red, orange, yellow, green, graphite
+    case system, blue, purple, pink, red, orange, yellow, green, graphite
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .system: return "System"
         case .blue: return "Blue"
         case .purple: return "Purple"
         case .pink: return "Pink"
@@ -74,6 +85,7 @@ enum AccentPreset: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
+        case .system: return .accentColor
         case .blue: return Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
         case .purple: return Color(red: 0.49, green: 0.42, blue: 0.95)
         case .pink: return Color(red: 1.0, green: 0.18, blue: 0.49)
@@ -85,5 +97,5 @@ enum AccentPreset: String, CaseIterable, Identifiable {
         }
     }
 
-    static var `default`: AccentPreset { .blue }
+    static var `default`: AccentPreset { .system }
 }

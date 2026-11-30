@@ -68,10 +68,10 @@ struct RulePaletteView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .foregroundStyle(Color.secondary)
                 TextField("Search rules, conditions and actions", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 16))
+                    .font(.title2)
                     .focused($isFieldFocused)
                     .onSubmit(openHighlighted)
             }
@@ -91,8 +91,8 @@ struct RulePaletteView: View {
                             }
                         } else if !library.isEmpty {
                             Text("No rule matches “\(query)”.")
-                                .font(.system(size: 12))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.callout)
+                                .foregroundStyle(Color.secondary)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                         }
@@ -105,8 +105,8 @@ struct RulePaletteView: View {
                             }
                         } else if model.folders.isEmpty {
                             Text("Add a watched folder first to create rules.")
-                                .font(.system(size: 12))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.callout)
+                                .foregroundStyle(Color.secondary)
                                 .padding(14)
                         }
                     }
@@ -128,8 +128,8 @@ struct RulePaletteView: View {
                 Spacer()
                 let count = ruleItems.count
                 Text("\(count == Self.resultLimit ? "\(count)+" : "\(count)") rule\(count == 1 ? "" : "s")")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -147,8 +147,8 @@ struct RulePaletteView: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(localized(title).uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(ForelTheme.secondaryText)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.secondary)
             .padding(.horizontal, 14)
             .padding(.top, 8)
             .padding(.bottom, 4)
@@ -160,39 +160,39 @@ struct RulePaletteView: View {
             switch item {
             case .rule(let folder, let rule, let match):
                 Circle()
-                    .fill(rule.enabled ? ForelTheme.success : ForelTheme.secondaryText.opacity(0.5))
+                    .fill(rule.enabled ? ForelTheme.success : Color.secondary.opacity(0.5))
                     .frame(width: 7, height: 7)
                     .help(rule.enabled ? "Enabled" : "Disabled")
                 Text(rule.name)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                 if match.field != .name {
                     Text("\(match.field == .condition ? "If" : "Then") \(match.text)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 Spacer(minLength: 8)
                 Text(folderName(folder))
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             case .newRule(let folder):
                 Image(systemName: "plus.circle")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(ForelTheme.accent)
                 Text(newRuleTitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body)
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.secondary)
                 Text(folderName(folder))
-                    .font(.system(size: 13))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.body)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
             }
@@ -214,15 +214,15 @@ struct RulePaletteView: View {
     private func keyHint(_ symbol: String, _ label: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.caption.weight(.semibold))
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
                 .background(RoundedRectangle(cornerRadius: 4).fill(ForelTheme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(ForelTheme.surfaceBorder))
             Text(label)
         }
-        .font(.system(size: 11))
-        .foregroundStyle(ForelTheme.secondaryText)
+        .font(.subheadline)
+        .foregroundStyle(Color.secondary)
     }
 
     private func folderName(_ folder: WatchedFolder) -> String {

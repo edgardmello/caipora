@@ -71,14 +71,14 @@ struct RuleCheckSheet: View {
                         Label(localized(shadowed == nil ? "Check Files in Folder" : "Check Files Again"), systemImage: "doc.text.magnifyingglass")
                     }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 .disabled(isScanning)
                 .help("Looks at up to 300 files here to find rules that never get them because a rule above takes them first. Nothing is changed.")
 
                 Button("Suggest Order…", action: onSuggestOrder)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 Button("Set Up Daily Inbox…", action: onDailyInbox)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 Spacer()
             }
 
@@ -87,13 +87,13 @@ struct RuleCheckSheet: View {
                     if diagnostics.isEmpty {
                         VStack(spacing: 6) {
                             Image(systemName: "checkmark.seal")
-                                .font(.system(size: 22))
+                                .font(.title)
                                 .foregroundStyle(ForelTheme.success)
                             Text(shadowed == nil
                                  ? "No problems found in the rules themselves. Check the files too to find rules that never get them."
                                  : "No problems found.")
-                                .font(.system(size: 12))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.callout)
+                                .foregroundStyle(Color.secondary)
                                 .multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
@@ -114,7 +114,7 @@ struct RuleCheckSheet: View {
             HStack {
                 Spacer()
                 Button("Done", action: onClose)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -143,16 +143,16 @@ private struct DiagnosticRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: diagnostic.severity == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(diagnostic.severity == .warning ? Color.orange : ForelTheme.accent)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 3) {
                 Text(diagnostic.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.primary)
                 Text(diagnostic.message)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .textSelection(.enabled)
@@ -160,7 +160,7 @@ private struct DiagnosticRow: View {
             if !diagnostic.ruleIds.isEmpty {
                 Button("Show Rule", action: onShowRule)
                     .buttonStyle(.link)
-                    .font(.system(size: 11))
+                    .font(.subheadline)
             }
         }
         .padding(10)
@@ -205,8 +205,8 @@ struct FolderFlowSheet: View {
                     legend(color: .orange, dashed: false, text: "Loop")
                     Spacer()
                 }
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
@@ -222,11 +222,11 @@ struct FolderFlowSheet: View {
             }
             HStack {
                 Text("Rules that are turned off are shown dimmed. Destinations with tokens show the part before the first token.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                 Spacer()
                 Button("Done", action: onClose)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -268,11 +268,11 @@ private struct FolderFlowCard: View {
                 Image(systemName: node.folder.enabled ? "folder.fill" : "folder")
                     .foregroundStyle(ForelTheme.accent)
                 Text((node.folder.path as NSString).lastPathComponent)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.headline)
+                    .foregroundStyle(Color.primary)
                 Text(node.folder.path)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
@@ -284,13 +284,13 @@ private struct FolderFlowCard: View {
                 } icon: {
                     Image(systemName: "arrow.down.right")
                 }
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
             }
             if node.outgoing.isEmpty {
                 Text("Files stay in this folder.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
             ForEach(node.outgoing) { step in
                 HStack(spacing: 8) {
@@ -298,23 +298,23 @@ private struct FolderFlowCard: View {
                         .frame(width: 16)
                         .foregroundStyle(step.inLoop ? Color.orange : ForelTheme.accent)
                     Text(destinationText(step.destination))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Color.primary)
                         .textSelection(.enabled)
                     Text("· \(localized(step.action.label)) · “\(step.ruleName)”")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                     if step.inLoop {
                         Text("Loop")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(.orange)
                             .help("Files can come back here from that folder and go around in a circle. Check Rules explains how to fix it.")
                     }
                     Spacer()
                     Button("Show Rule") { onShowRule(step.ruleId) }
                         .buttonStyle(.link)
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                 }
                 .opacity(step.ruleEnabled ? 1 : 0.5)
             }
@@ -364,8 +364,8 @@ struct SuggestOrderSheet: View {
             )
 
             Text("Suggested: cleanup first, then rules that only tag or label, then rules that move files from the most specific (content, origin, name pattern) to the broadest (only age or size).")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             ScrollView {
@@ -374,21 +374,21 @@ struct SuggestOrderSheet: View {
                         let currentIndex = model.rules.firstIndex { $0.id == rule.id } ?? index
                         HStack(spacing: 10) {
                             Text("\(index + 1)")
-                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(Color.secondary)
                                 .frame(width: 22, alignment: .trailing)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(rule.name)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(rule.enabled ? ForelTheme.primaryText : ForelTheme.secondaryText)
+                                    .font(.callout.weight(.medium))
+                                    .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
                                 Text(reason(rule))
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(ForelTheme.secondaryText)
+                                    .font(.caption)
+                                    .foregroundStyle(Color.secondary)
                             }
                             Spacer()
                             if currentIndex != index {
                                 Label("was \(currentIndex + 1)", systemImage: currentIndex > index ? "arrow.up" : "arrow.down")
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(.caption.weight(.medium))
                                     .foregroundStyle(ForelTheme.accent)
                             }
                         }
@@ -403,26 +403,26 @@ struct SuggestOrderSheet: View {
             HStack(spacing: 8) {
                 if let previousOrder {
                     Text("Order applied.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                     Button("Undo") {
                         model.reorderRules(previousOrder)
                         self.previousOrder = nil
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 } else if isAlreadyInOrder {
                     Text("The rules are already in this order.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                 }
                 Spacer()
                 Button("Close", action: onClose)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 Button("Apply Order") {
                     previousOrder = model.rules.map(\.id)
                     model.reorderRules(suggested.map(\.id))
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .disabled(isAlreadyInOrder)
             }
         }
@@ -470,28 +470,28 @@ struct DailyInboxSheet: View {
 
             if let source {
                 Text("New files in \((source.path as NSString).lastPathComponent) go to the inbox folder right away. The rules you move there wait until a file has been in the inbox for the time below, then put it in its final place. \(recheckNote)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 16) {
                     HStack(spacing: 6) {
                         Text("Inbox folder")
-                            .font(.system(size: 12))
+                            .font(.callout)
                         TextField("_Hoje", text: $inboxName)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 140)
                     }
                     Stepper(value: $days, in: 1...30) {
                         Text("Wait \(days) day\(days == 1 ? "" : "s")")
-                            .font(.system(size: 12))
+                            .font(.callout)
                     }
                     Spacer()
                 }
 
                 Text((source.path as NSString).appendingPathComponent(inboxName))
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .textSelection(.enabled)
 
                 ScrollView {
@@ -500,12 +500,12 @@ struct DailyInboxSheet: View {
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(rule.name)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(rule.enabled ? ForelTheme.primaryText : ForelTheme.secondaryText)
+                                        .font(.callout.weight(.medium))
+                                        .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
                                     if !DailyInbox.canWait(rule) {
                                         Text("Its conditions can't take a wait (“none of these”), so it stays here.")
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(ForelTheme.secondaryText)
+                                            .font(.caption)
+                                            .foregroundStyle(Color.secondary)
                                     }
                                 }
                                 Spacer()
@@ -527,15 +527,15 @@ struct DailyInboxSheet: View {
                 .scrollIndicators(.never)
 
                 Text("“Keep here” rules still act right away (for example removing duplicates). A new rule at the bottom sends everything else to the inbox. Rules you turn off stay in the list so you can turn them back on.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
                 Spacer()
                 Button("Cancel", action: onClose)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 Button("Set Up Inbox") {
                     guard let source else { return }
@@ -543,7 +543,7 @@ struct DailyInboxSheet: View {
                         onClose()
                     }
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .disabled(source == nil || inboxName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }

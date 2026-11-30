@@ -122,8 +122,8 @@ struct QuickPanelView: View {
             BrandMark(size: 38)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Forel")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(Color.primary)
                 StatusBadge(active: !model.paused)
             }
             Spacer(minLength: 0)
@@ -160,11 +160,11 @@ private struct QuickCount: View {
     var body: some View {
         VStack(spacing: 2) {
             Text("\(value)")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.title2.weight(.bold))
+                .foregroundStyle(Color.primary)
             Text(localized(label))
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -195,12 +195,12 @@ private struct HealthIssuesCard: View {
     private func row(_ issue: HealthIssue) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: issue.needsAttention ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
-                .foregroundStyle(issue.needsAttention ? Color.yellow : ForelTheme.secondaryText)
+                .foregroundStyle(issue.needsAttention ? Color.yellow : Color.secondary)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 6) {
                 Text(issue.message())
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 action(for: issue)
@@ -244,8 +244,8 @@ private struct BusyItemRow: View {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Working on \((busy.path as NSString).lastPathComponent) for \(Int(context.date.timeIntervalSince(busy.since))) s; other files wait until it's done.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }

@@ -34,7 +34,7 @@ struct ReviewRuleButton: View {
             } label: {
                 Label("Review with AI…", systemImage: "sparkles")
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .buttonStyle(.bordered)
             .help("\(model.aiSettings.provider.label) checks this rule and suggests better ways to do the same")
             .sheet(isPresented: $showing) {
                 RuleReviewSheet(
@@ -113,7 +113,7 @@ struct RuleReviewSheet: View {
 
             if let error {
                 Text(error)
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                     .foregroundStyle(ForelTheme.danger)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -123,11 +123,11 @@ struct RuleReviewSheet: View {
                 VStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(progressText(phase))
-                        .font(.system(size: 12))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout)
+                        .foregroundStyle(Color.primary)
                     Text("This can take up to a minute.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if showingEdit, let edit {
@@ -135,8 +135,8 @@ struct RuleReviewSheet: View {
                     if let lastReply { youSaid(lastReply) }
                     if let explanation = edit.explanation {
                         Text(explanation)
-                            .font(.system(size: 12))
-                            .foregroundStyle(ForelTheme.primaryText)
+                            .font(.callout)
+                            .foregroundStyle(Color.primary)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
@@ -152,14 +152,14 @@ struct RuleReviewSheet: View {
                             } icon: {
                                 Image(systemName: "target")
                             }
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         }
                         if pastReviewCount > 0 {
                             Label("Took \(pastReviewCount) similar earlier review\(pastReviewCount == 1 ? "" : "s") into account", systemImage: "clock.arrow.circlepath")
-                                .font(.system(size: 11))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary)
                                 .help("What you applied, turned down, replied and saved in those reviews went along, so the AI can follow your preferences and reuse what worked")
                         }
                         if let lastReply { youSaid(lastReply) }
@@ -195,14 +195,14 @@ struct RuleReviewSheet: View {
             Text(model.rememberReviews
                  ? "Sends this rule (conditions, actions, folder paths and scripts, without upload passwords), the watched folder's path, its other rules, the goal you describe, your replies and what you decided in similar earlier reviews — never the names or contents of your files. Reviews are remembered on this Mac (Settings → AI)."
                  : "Sends this rule (conditions, actions, folder paths and scripts, without upload passwords), the watched folder's path, its other rules, the goal you describe and your replies — never the names or contents of your files.")
-                .font(.system(size: 10))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let estimate = requestSizeEstimate {
                 Label(estimate, systemImage: "arrow.up.forward.circle")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -215,7 +215,7 @@ struct RuleReviewSheet: View {
                         lastReply = nil
                         error = nil
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 }
                 Spacer()
                 if phase != nil {
@@ -224,31 +224,31 @@ struct RuleReviewSheet: View {
                         task = nil
                         phase = nil
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(.bordered)
                 } else {
                     Button("Close", action: onClose)
-                        .buttonStyle(SecondaryButtonStyle())
+                        .buttonStyle(.bordered)
                         .keyboardShortcut(.cancelAction)
                     if showingEdit, let edit {
                         Button("Use This Rule") {
                             remember { $0.finish(.used) }
                             onEdited(edit, appliedCount, model.rememberReviews ? record?.id : nil)
                         }
-                            .buttonStyle(PrimaryButtonStyle())
+                            .buttonStyle(.borderedProminent)
                             .help("Load this rule into the editor, where you can check it, test it and save it")
                     } else {
                         if review == nil {
                             Button("Analyze", action: analyze)
-                                .buttonStyle(PrimaryButtonStyle())
+                                .buttonStyle(.borderedProminent)
                                 .keyboardShortcut(.defaultAction)
                         } else {
                             Button("Analyze Again", action: analyze)
-                                .buttonStyle(SecondaryButtonStyle())
+                                .buttonStyle(.bordered)
                                 .help("Analyze the rule again from the start, with the same goal")
                         }
                         if let review, !review.suggestions.isEmpty {
                             Button(chosen.count > 1 ? "Apply \(chosen.count) Suggestions" : "Apply Suggestion", action: applyChosen)
-                                .buttonStyle(PrimaryButtonStyle())
+                                .buttonStyle(.borderedProminent)
                                 .disabled(chosen.isEmpty)
                                 .opacity(chosen.isEmpty ? 0.5 : 1)
                                 .help("\(settings.provider.label) rewrites the rule with the chosen suggestions and shows it before it goes into the editor")
@@ -269,11 +269,11 @@ struct RuleReviewSheet: View {
     private var goalForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What should this rule achieve?")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.headline)
+                .foregroundStyle(Color.primary)
             Text("Optional. Describing the goal gives the AI more context to judge the rule and suggest better ways to get there. Leave it empty and it works the goal out from the rule.")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("e.g. “file bank statements by year and keep only the PDFs; never delete anything”", text: $goal, axis: .vertical)
                 .lineLimit(3...6)
@@ -297,8 +297,8 @@ struct RuleReviewSheet: View {
         } icon: {
             Image(systemName: "person.crop.circle")
         }
-        .font(.system(size: 11))
-        .foregroundStyle(ForelTheme.secondaryText)
+        .font(.subheadline)
+        .foregroundStyle(Color.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -430,15 +430,15 @@ private struct ReviewResultView: View {
         VStack(alignment: .leading, spacing: 14) {
             if !review.summary.isEmpty {
                 Text(review.summary)
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
 
             if review.suggestions.isEmpty {
                 Label("Nothing to improve: the rule already looks good.", systemImage: "checkmark.circle")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(ForelTheme.success)
             } else {
                 HStack {
@@ -448,9 +448,9 @@ private struct ReviewResultView: View {
                         chosen = chosen.count == review.suggestions.count ? [] : Set(review.suggestions.map(\.id))
                     }
                     .buttonStyle(.link)
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                 }
-                GlassCard {
+                ForelCard {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(review.suggestions) { suggestion in
                             SuggestionRow(
@@ -466,8 +466,8 @@ private struct ReviewResultView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text("Choose the suggestions to apply, or reply to the AI below to change them. Forel then asks the AI to write the rule with them and shows it before it goes into the editor, ready for you to check and save.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -486,19 +486,19 @@ private struct SuggestionRow: View {
                 .labelsHidden()
                 .accessibilityLabel("Apply “\(suggestion.title)”")
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(color)
                 .frame(width: 16)
                 .help(categoryLabel)
                 .accessibilityLabel(categoryLabel)
             VStack(alignment: .leading, spacing: 3) {
                 Text(suggestion.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.primary)
                 if !suggestion.detail.isEmpty {
                     Text(suggestion.detail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -553,29 +553,29 @@ struct AIEditNotice: View {
                 .foregroundStyle(ForelTheme.accent)
             VStack(alignment: .leading, spacing: 3) {
                 Text("The rule was edited with \(count) AI suggestion\(count == 1 ? "" : "s"). Check it, use Test, then Save — or Undo.")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.primary)
                 if let explanation {
                     Text(explanation)
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .textSelection(.enabled)
                 }
                 if addsRiskyActions {
                     Label("The new version runs a script, deletes files or uploads them. Test it before turning the rule on.", systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(.orange)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Undo", action: onUndo)
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.bordered)
                 .help("Go back to the rule as it was before the AI edited it")
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
             }
-            .buttonStyle(IconButtonStyle())
+            .buttonStyle(.bordered)
             .help("Hide this message")
         }
         .padding(12)

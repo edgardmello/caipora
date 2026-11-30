@@ -31,8 +31,8 @@ struct RuleJSONView: View {
         VStack(alignment: .trailing, spacing: 6) {
             ScrollView([.vertical, .horizontal]) {
                 Text(json)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.system(.subheadline, design: .monospaced))
+                    .foregroundStyle(Color.primary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
@@ -71,12 +71,12 @@ struct RuleJSONSheet: View {
             RuleJSONView(rule: rule)
             HStack {
                 Text("Upload passwords are hidden. To share or back up whole rules, use Export Rules… or Copy Share Link in the rule list.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Done", action: onClose)
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
         }

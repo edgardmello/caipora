@@ -43,33 +43,33 @@ struct RuleTestPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(ForelTheme.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Test results")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Color.primary)
                     if !isTesting, let result {
                         Text(subtitle)
-                            .font(.system(size: 10))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 Spacer()
                 if !isTesting, let result, result.matches.isEmpty, !result.nonMatches.isEmpty {
                     Toggle("Matched only", isOn: $matchedOnly)
-                        .font(.system(size: 10))
+                        .font(.caption)
                         .toggleStyle(.checkbox)
                         .controlSize(.small)
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .foregroundStyle(Color.secondary)
                 }
                 if isTesting {
                     HStack(spacing: 6) {
                         ProgressView()
                             .controlSize(.small)
                         Text("Scanning folder…")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
             }
@@ -85,29 +85,29 @@ struct RuleTestPanel: View {
                         if result.matches.isEmpty {
                             if result.nonMatches.isEmpty {
                                 Text("None of the \(result.filesScanned) scanned items were eligible for this rule.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(ForelTheme.secondaryText)
+                                    .font(.callout)
+                                    .foregroundStyle(Color.secondary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 24)
                             } else {
                                 Text("No items matched — the rule's conditions failed on every scanned file. Samples below show which conditions didn't pass.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(ForelTheme.secondaryText)
+                                    .font(.callout)
+                                    .foregroundStyle(Color.secondary)
                                     .padding(.vertical, 8)
                                 if matchedOnly {
                                     Text("Turn off “Matched only” to review why the other \(result.nonMatches.count) files didn't match.")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(ForelTheme.secondaryText)
+                                        .font(.subheadline)
+                                        .foregroundStyle(Color.secondary)
                                         .padding(.bottom, 12)
                                 } else {
                                     if result.reachedNonMatchLimit {
                                         HStack(spacing: 8) {
                                             Image(systemName: "list.bullet.rectangle")
-                                                .font(.system(size: 12, weight: .semibold))
+                                                .font(.callout.weight(.semibold))
                                                 .foregroundStyle(ForelTheme.accent)
                                             Text("Showing the first \(result.nonMatches.count) non-matches.")
-                                                .font(.system(size: 12, weight: .medium))
-                                                .foregroundStyle(ForelTheme.secondaryText)
+                                                .font(.callout.weight(.medium))
+                                                .foregroundStyle(Color.secondary)
                                         }
                                         .padding(.bottom, 2)
                                     }
@@ -151,17 +151,17 @@ struct RuleTestPanel: View {
         }
         return HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(lines, id: \.self) { line in
                     Text(line)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(ForelTheme.primaryText)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Color.primary)
                 }
                 Text("This rule only gets what's left. Move it above, or narrow the other rule's conditions.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -173,11 +173,11 @@ struct RuleTestPanel: View {
     private func matchLimitNote(_ matchLimit: Int) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "list.bullet.rectangle")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(ForelTheme.accent)
             Text("Showing the first \(matchLimit) matches. Narrow the folder scope or conditions to see fewer results.")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(Color.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -195,12 +195,12 @@ struct FilePreviewRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: "doc.fill").font(.system(size: 11)).foregroundStyle(ForelTheme.accent)
-                Text(match.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                Image(systemName: "doc.fill").font(.subheadline).foregroundStyle(ForelTheme.accent)
+                Text(match.name).font(.headline).foregroundStyle(Color.primary)
             }
             Text(match.path)
-                .font(.system(size: 10))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 .truncationMode(.head)
             ForEach(match.rules, id: \.ruleId) { rulePreview in
@@ -222,8 +222,8 @@ struct RulePreviewBreakdown: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rulePreview.ruleName)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.secondary)
             ForEach(Array(rulePreview.conditions.enumerated()), id: \.offset) { _, condition in
                 ConditionPreviewRow(condition: condition)
             }
@@ -231,21 +231,21 @@ struct RulePreviewBreakdown: View {
                 if rulePreview.matched {
                     HStack(spacing: 6) {
                         Image(systemName: "info.circle")
-                            .font(.system(size: 9))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
                         Text("No actions configured for this rule.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                     }
                     .padding(.leading, 6)
                 } else {
                     HStack(spacing: 6) {
                         Image(systemName: "xmark.circle")
-                            .font(.system(size: 9))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
                         Text("Conditions didn't match — this rule's actions were skipped.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                     }
                     .padding(.leading, 6)
                 }
@@ -266,17 +266,17 @@ struct ConditionPreviewRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Image(systemName: condition.matched ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .font(.system(size: 9))
+                    .font(.caption)
                     .foregroundStyle(condition.matched ? ForelTheme.accent : .red.opacity(0.85))
                 Text(condition.label)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
             if let detail = condition.detail {
                 Text(detail)
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .padding(.leading, 15)
             }
@@ -292,13 +292,13 @@ struct ActionPreviewRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Image(systemName: action.statusIcon)
-                    .font(.system(size: 9))
+                    .font(.caption)
                     .foregroundStyle(action.statusColor)
                 Text(action.description)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.primary)
                 Text(action.statusLabel)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(action.statusColor)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -306,12 +306,12 @@ struct ActionPreviewRow: View {
             }
             if let targetPath = action.targetPath {
                 Text("\((action.sourcePath as NSString).lastPathComponent) -> \((targetPath as NSString).lastPathComponent)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
             }
             if let warning = action.warning {
                 Text(warning)
-                    .font(.system(size: 10))
+                    .font(.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -351,7 +351,7 @@ extension ActionPreview {
         if warning != nil { return .orange }
         switch status {
         case .wouldRun: return ForelTheme.accent
-        case .wouldSkip: return ForelTheme.secondaryText
+        case .wouldSkip: return Color.secondary
         case .blockedByConflict: return .orange
         case .needsConfirmation: return .purple
         }

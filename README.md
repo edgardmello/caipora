@@ -6,7 +6,7 @@
 
 **The Hazel alternative for macOS. Open source and privacy-focused.**
 
-[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black?style=flat-square&logo=apple)](https://www.apple.com/macos/)
+[![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black?style=flat-square&logo=apple)](https://www.apple.com/macos/)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange?style=flat-square&logo=swift)](https://www.swift.org)
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 
@@ -80,7 +80,7 @@ Download the latest release `.dmg` from the [Releases](https://github.com/edgard
 
 ### Build from source
 
-**Prerequisites:** [Swift 6](https://www.swift.org) · macOS 14 or later
+**Prerequisites:** [Swift 6](https://www.swift.org) · macOS 26 Tahoe or later
 
 ```bash
 git clone https://github.com/edgardmello/forel.git
@@ -121,7 +121,7 @@ To package a DMG, run `./build.sh` with no arguments: it asks what to build,
 for which architecture, and which version (suggesting the next one), then
 prints the equivalent one-line command. `./build.sh --help` lists all options.
 
-> Requires macOS 13 Ventura or later.
+> Requires macOS 26 Tahoe or later.
 
 ---
 

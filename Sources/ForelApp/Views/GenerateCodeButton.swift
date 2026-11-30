@@ -70,9 +70,9 @@ private struct GenerateCodePopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Generate Code")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.headline)
             Text("Describe what to do with each matching file, e.g. “strip the GPS location from photos” or “convert videos to MP4 with ffmpeg”.")
-                .font(.system(size: 11))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -86,7 +86,7 @@ private struct GenerateCodePopover: View {
                 if isGenerating {
                     ProgressView().controlSize(.small)
                     Text("Asking \(settings.provider.label)…")
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("Cancel") {
@@ -95,7 +95,7 @@ private struct GenerateCodePopover: View {
                     }
                 } else {
                     Text("Sends your description and the names of installed tools — no file names or contents.")
-                        .font(.system(size: 10))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
@@ -107,7 +107,7 @@ private struct GenerateCodePopover: View {
 
             if let error {
                 Text(error)
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -116,11 +116,11 @@ private struct GenerateCodePopover: View {
             if !result.isEmpty {
                 Divider()
                 Text("Review the script before using it: it runs with your permissions.")
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                 ScrollView {
                     Text(result)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(.subheadline, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

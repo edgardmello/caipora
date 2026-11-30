@@ -63,8 +63,8 @@ struct QuickActivityFeed: View {
         GlassCard {
             if feed.entries.isEmpty {
                 Text("No activity yet")
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .frame(maxWidth: .infinity, minHeight: 56)
             } else {
                 ScrollView {
@@ -104,20 +104,20 @@ private struct QuickActivityRow: View {
             ZStack {
                 Circle().fill(tint.opacity(0.16))
                 Image(systemName: entry.actionKind.iconSystemName)
-                    .font(.system(size: 10))
+                    .font(.caption)
                     .foregroundStyle(tint)
             }
             .frame(width: 24, height: 24)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text((entry.originalPath as NSString).lastPathComponent)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text("\(entry.ruleName) · \(entry.actionKind.label)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -127,12 +127,12 @@ private struct QuickActivityRow: View {
             VStack(alignment: .trailing, spacing: 1) {
                 if let when = HistoryTimestampFormatter.relative(entry.createdAt) {
                     Text(when)
-                        .font(.system(size: 10))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
                 }
                 if let badge = statusBadge {
                     Text(badge)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(tint)
                 }
             }
@@ -155,7 +155,7 @@ private struct QuickActivityRow: View {
     private var tint: Color {
         switch entry.status {
         case .applied: return ForelTheme.accent
-        case .undone, .skipped: return ForelTheme.secondaryText
+        case .undone, .skipped: return Color.secondary
         case .failed: return ForelTheme.danger
         case .needsConfirmation: return .orange
         }

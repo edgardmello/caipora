@@ -91,9 +91,9 @@ struct SettingsView: View {
     private var generalPane: some View {
         Group {
             SectionLabel(title: "Appearance")
-            GlassCard {
+            ForelCard {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Accent color").font(.system(size: 13)).foregroundStyle(ForelTheme.primaryText)
+                    Text("Accent color").font(.body).foregroundStyle(Color.primary)
                     AccentColorPicker(selection: accentBinding)
                 }
                 .padding(.vertical, 10)
@@ -101,7 +101,7 @@ struct SettingsView: View {
             }
 
             SectionLabel(title: "General")
-            GlassCard {
+            ForelCard {
                 ToggleRow(
                     title: "Automatic watching",
                     subtitle: localized(model.paused ? "Paused — new files are ignored" : "Watching folders — rules run automatically"),
@@ -131,9 +131,9 @@ struct SettingsView: View {
                 Divider().overlay(ForelTheme.divider).padding(.leading, 14)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Keep history for").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                        Text("Keep history for").font(.headline).foregroundStyle(Color.primary)
                         Spacer()
-                        Text("\(model.historyMaxDays) day\(model.historyMaxDays > 1 ? "s" : "")").font(.system(size: 12)).foregroundStyle(ForelTheme.secondaryText)
+                        Text("\(model.historyMaxDays) day\(model.historyMaxDays > 1 ? "s" : "")").font(.callout).foregroundStyle(Color.secondary)
                     }
                     Slider(value: historyMaxDaysDoubleBinding, in: 1...30, step: 1)
                         .tint(ForelTheme.accent)
@@ -154,7 +154,7 @@ struct SettingsView: View {
                     action: updater.installUpdate
                 )
             }
-            GlassCard {
+            ForelCard {
                 ToggleRow(
                     title: "Automatic updates",
                     subtitle: "Check for new versions in the background",
@@ -171,8 +171,8 @@ struct SettingsView: View {
                 if let blocked = updater.blockedUpdate {
                     Divider().overlay(ForelTheme.divider).padding(.leading, 14)
                     Text(blockedUpdateMessage(blocked))
-                        .font(.system(size: 11))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                         .textSelection(.enabled)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 14)
@@ -195,11 +195,11 @@ struct SettingsView: View {
     private var aboutPane: some View {
         Group {
             SectionLabel(title: "About")
-            GlassCard {
+            ForelCard {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(AppInfo.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
-                        Text(AppInfo.tagline).font(.system(size: 11)).foregroundStyle(ForelTheme.secondaryText)
+                        Text(AppInfo.name).font(.headline).foregroundStyle(Color.primary)
+                        Text(AppInfo.tagline).font(.subheadline).foregroundStyle(Color.secondary)
                     }
                     Spacer()
                 }
@@ -215,10 +215,10 @@ struct SettingsView: View {
                 }
                 Divider().overlay(ForelTheme.divider).padding(.leading, 14)
                 HStack {
-                    Text("GitHub Repository").font(.system(size: 13)).foregroundStyle(ForelTheme.primaryText)
+                    Text("GitHub Repository").font(.body).foregroundStyle(Color.primary)
                     Spacer()
                     Link(AppIdentity.repository, destination: AppInfo.repositoryURL)
-                        .font(.system(size: 12))
+                        .font(.callout)
                 }
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
@@ -244,11 +244,11 @@ struct SettingsView: View {
 
     private func aboutRow(title: String, value: String) -> some View {
         HStack {
-            Text(localized(title)).font(.system(size: 13)).foregroundStyle(ForelTheme.primaryText)
+            Text(localized(title)).font(.body).foregroundStyle(Color.primary)
             Spacer()
             Text(value)
-                .font(.system(size: 12))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.callout)
+                .foregroundStyle(Color.secondary)
                 .textSelection(.enabled)
         }
         .padding(.vertical, 10)
@@ -376,15 +376,15 @@ private struct LoginItemWarningRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 6) {
                 Text(message)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Open Login Items Settings…") { LoginItem.openSystemSettings() }
-                    .font(.system(size: 11))
+                    .font(.subheadline)
             }
         }
         .padding(.vertical, 8)
@@ -404,14 +404,14 @@ private struct SettingsSidebarRow: View {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(category.tint)
                     Image(systemName: category.systemImage)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
                 }
                 .frame(width: 22, height: 22)
 
                 Text(category.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isSelected ? .white : ForelTheme.primaryText)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(isSelected ? .white : Color.primary)
 
                 Spacer(minLength: 0)
             }

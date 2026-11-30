@@ -29,7 +29,7 @@ struct SidebarView: View {
                 StatusBadge(active: !model.paused)
             }
 
-            GlassCard {
+            ForelCard {
                 ToggleRow(
                     title: "Watching",
                     subtitle: localized(model.paused ? "Paused — new files are ignored" : "Rules run automatically"),
@@ -43,7 +43,7 @@ struct SidebarView: View {
                 Button(action: addFolder) {
                     Image(systemName: "plus")
                 }
-                .buttonStyle(IconButtonStyle())
+                .buttonStyle(.bordered)
                 .help("Add a folder to watch")
             }
 
@@ -92,14 +92,7 @@ struct SidebarView: View {
             Spacer(minLength: 0)
 
             HStack {
-                if #available(macOS 14.0, *) {
-                    SettingsFooterLink()
-                } else {
-                    FooterLink(title: "Settings", systemImage: "gearshape") {
-                        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-                    }
-                    .help("Settings")
-                }
+                SettingsFooterLink()
                 Spacer()
                 FooterLink(title: "Activity", systemImage: "clock.arrow.circlepath") {
                     model.showActivity()
@@ -142,33 +135,35 @@ struct SidebarView: View {
         let isSelected = model.selectedFolderId == folder.id
         return HStack(spacing: 10) {
             Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText.opacity(0.6))
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary.opacity(0.6))
 
             ZStack {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(ForelTheme.accent.opacity(folder.enabled ? 0.18 : 0.08))
                 Image(systemName: "folder.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(folder.enabled ? ForelTheme.accent : ForelTheme.secondaryText)
+                    .font(.callout)
+                    .foregroundStyle(folder.enabled ? ForelTheme.accent : Color.secondary)
             }
             .frame(width: 26, height: 26)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text((folder.path as NSString).lastPathComponent)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                 Text((folder.path as NSString).deletingLastPathComponent)
-                    .font(.system(size: 10))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.head)
             }
 
             Spacer(minLength: 4)
 
-            ForelSwitch(isOn: enabledBinding(folder), compact: true)
+            Toggle((folder.path as NSString).lastPathComponent, isOn: enabledBinding(folder))
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
@@ -199,17 +194,17 @@ struct SidebarView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "folder.badge.plus")
-                .font(.system(size: 28))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.largeTitle)
+                .foregroundStyle(Color.secondary)
             Text("No folders yet")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color.primary)
             Text("Add a folder to start automating files.")
-                .font(.system(size: 11))
-                .foregroundStyle(ForelTheme.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
                 .multilineTextAlignment(.center)
             Button("Add Folder", action: addFolder)
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
@@ -241,7 +236,6 @@ struct SidebarView: View {
     }
 }
 
-@available(macOS 14.0, *)
 private struct SettingsFooterLink: View {
     @Environment(\.openSettings) private var openSettings
 

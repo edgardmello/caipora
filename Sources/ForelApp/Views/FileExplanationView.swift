@@ -28,9 +28,9 @@ struct FileExplanationView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Why rules did or didn't run")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                 Text(explanation.path)
-                    .font(.system(size: 11))
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .lineLimit(2)
@@ -41,18 +41,18 @@ struct FileExplanationView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if let reason = explanation.skippedReason {
                         Text(reason)
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .textSelection(.enabled)
                     } else if explanation.rules.isEmpty {
                         Text("This folder has no rules yet.")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(explanation.rules) { rule in
                             ruleRow(rule)
                         }
                         Text("Each rule is judged on the file as it is now. When an earlier rule moves or renames it, later rules see the result.")
-                            .font(.system(size: 10))
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -76,11 +76,11 @@ struct FileExplanationView: View {
                 Image(systemName: icon(rule.verdict))
                     .foregroundStyle(color(rule.verdict))
                 Text(rule.ruleName)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                 Spacer()
             }
             Text(summary(rule.verdict))
-                .font(.system(size: 11))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)

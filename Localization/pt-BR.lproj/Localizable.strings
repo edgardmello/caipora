@@ -347,6 +347,7 @@
 "Supports the same tokens as rename patterns — {name} and {content:REGEX} captures from the document's text" = "Aceita os mesmos tokens dos padrões de renomeação: {name} e capturas {content:REGEX} do texto do documento";
 "Sync folders" = "Sincronizar pastas";
 "Sync to folder" = "Sincronizar com a pasta";
+"System" = "Sistema";
 "TV" = "TV";
 "Table with inspector" = "Tabela com inspetor";
 "Tags" = "Etiquetas";

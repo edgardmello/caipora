@@ -35,15 +35,15 @@ struct AISettingsPane: View {
     var body: some View {
         Group {
             SectionLabel(title: "AI Features")
-            GlassCard {
+            ForelCard {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Write scripts and review rules with AI")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(ForelTheme.primaryText)
+                            .font(.headline)
+                            .foregroundStyle(Color.primary)
                         Text("Adds Generate Code to script actions and Review with AI to the rule editor and the rule list's right-click menu. They run only when you press them.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(ForelTheme.secondaryText)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
@@ -58,7 +58,7 @@ struct AISettingsPane: View {
 
             if model.aiSettings.enabled {
                 SectionLabel(title: "Service")
-                GlassCard {
+                ForelCard {
                     VStack(alignment: .leading, spacing: 10) {
                         row("Service") {
                             Picker("Service", selection: providerBinding) {
@@ -70,11 +70,11 @@ struct AISettingsPane: View {
                             .fixedSize()
                         }
                         row("Address") {
-                            GlassField(placeholder: "https://…/v1", text: baseURLBinding)
+                            ForelTextField(placeholder: "https://…/v1", text: baseURLBinding)
                         }
                         row("Model") {
                             HStack(spacing: 6) {
-                                GlassField(placeholder: "Model ID", text: modelBinding)
+                                ForelTextField(placeholder: "Model ID", text: modelBinding)
                                 Button {
                                     showingModels = true
                                 } label: {
@@ -105,23 +105,23 @@ struct AISettingsPane: View {
                         }
                         if let url = model.aiSettings.provider.keyPageURL {
                             Link("Get an API key…", destination: url)
-                                .font(.system(size: 11))
+                                .font(.subheadline)
                         }
                     }
                     .padding(14)
                 }
 
                 SectionLabel(title: "Review Memory")
-                GlassCard {
+                ForelCard {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Remember reviews")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(ForelTheme.primaryText)
+                                    .font(.headline)
+                                    .foregroundStyle(Color.primary)
                                 Text("Forel keeps, on this Mac, what you asked for in each Review with AI, the suggestions you applied or turned down, your replies and the rule you saved. New reviews of similar rules send the most relevant of these along, so the AI follows your preferences and reuses what worked.")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(ForelTheme.secondaryText)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
@@ -134,8 +134,8 @@ struct AISettingsPane: View {
                             Text(model.rememberedReviewCount == 0
                                  ? "No reviews remembered."
                                  : "\(model.rememberedReviewCount) review\(model.rememberedReviewCount == 1 ? "" : "s") remembered (up to \(RuleReviewMemory.maximumStoredRecords); the oldest are forgotten first).")
-                                .font(.system(size: 11))
-                                .foregroundStyle(ForelTheme.secondaryText)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary)
                             Spacer()
                             Button("Import…", action: importReviews)
                                 .help("Add the reviews exported from another Mac; ones this Mac already has keep their newest version")
@@ -147,8 +147,8 @@ struct AISettingsPane: View {
                         }
                         if let transferStatus {
                             Text(transferStatus.text)
-                                .font(.system(size: 11))
-                                .foregroundStyle(transferStatus.failed ? ForelTheme.danger : ForelTheme.secondaryText)
+                                .font(.subheadline)
+                                .foregroundStyle(transferStatus.failed ? ForelTheme.danger : Color.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                         }
@@ -166,7 +166,7 @@ struct AISettingsPane: View {
                 }
 
                 SectionLabel(title: "Privacy")
-                GlassCard {
+                ForelCard {
                     Text("""
                     When you press Generate Code, Forel sends your description, the script language, your macOS version, \
                     and the names of the command-line tools installed on this Mac (such as exiftool or ffmpeg), so the \
@@ -178,8 +178,8 @@ struct AISettingsPane: View {
 
                     The API key is kept in your Keychain. Read a generated script or a suggested rule before saving: it runs with your permissions.
                     """)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .padding(14)
@@ -228,8 +228,8 @@ struct AISettingsPane: View {
     private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack {
             Text(localized(title))
-                .font(.system(size: 12))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.callout)
+                .foregroundStyle(Color.primary)
                 .frame(width: 70, alignment: .leading)
             content()
         }
@@ -291,8 +291,8 @@ private struct AIModelListPopover: View {
         VStack(alignment: .leading, spacing: 8) {
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.system(size: 12))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.callout)
+                    .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 Button("Try Again") { Task { await load() } }
@@ -302,8 +302,8 @@ private struct AIModelListPopover: View {
                 let shown = filtered(models)
                 if shown.isEmpty {
                     Text("No models match “\(filter)”.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.callout)
+                        .foregroundStyle(Color.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
@@ -318,7 +318,7 @@ private struct AIModelListPopover: View {
                                             .truncationMode(.middle)
                                         Spacer(minLength: 0)
                                     }
-                                    .font(.system(size: 12))
+                                    .font(.callout)
                                     .padding(.vertical, 4)
                                     .padding(.horizontal, 6)
                                     .contentShape(Rectangle())

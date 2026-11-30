@@ -54,8 +54,8 @@ struct SectionLabel: View {
 
     var body: some View {
         Text(localized(title).uppercased())
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(ForelTheme.secondaryText)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.secondary)
             .padding(.horizontal, 2)
     }
 }
@@ -66,7 +66,7 @@ struct StatusBadge: View {
 
     var body: some View {
         Text(active ? "ACTIVE" : "PAUSED")
-            .font(.system(size: 9, weight: .bold))
+            .font(.caption.weight(.bold))
             .foregroundStyle(active ? ForelTheme.success : ForelTheme.danger)
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
@@ -74,8 +74,20 @@ struct StatusBadge: View {
     }
 }
 
-/// Translucent rounded surface used to group rows, matching the soft glass
-/// cards in the reference design.
+/// Rounded container that groups related rows, on the same background level
+/// native grouped forms and settings panes use for their cards.
+struct ForelCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ForelTheme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
+    }
+}
+
+/// Translucent rounded surface for the menu-bar quick panel, which floats
+/// on a system material and needs its cards to stay see-through.
 struct GlassCard<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -84,12 +96,12 @@ struct GlassCard<Content: View>: View {
             .background(
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(ForelTheme.surface)
+                        .fill(ForelTheme.panelSurface)
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(.ultraThinMaterial.opacity(0.22))
                 }
             )
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ForelTheme.panelSurfaceBorder))
     }
 }
 
@@ -106,19 +118,19 @@ struct UpdateAvailableBanner: View {
             ZStack {
                 Circle().fill(Color.white.opacity(0.22))
                 Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(.white)
             }
             .frame(width: 26, height: 26)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Update available")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.callout.weight(.bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Text(version.map { "Version \($0)" } ?? "New version available")
-                    .font(.system(size: 10))
+                    .font(.caption)
                     .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -129,7 +141,7 @@ struct UpdateAvailableBanner: View {
 
             Button(isInstalling ? "Installing…" : "Download", action: action)
                 .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .bold))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(Color.orange)
                 .lineLimit(1)
                 .fixedSize()
@@ -158,46 +170,16 @@ struct ToggleRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(localized(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
-                Text(localized(subtitle)).font(.system(size: 11)).foregroundStyle(ForelTheme.secondaryText)
+                Text(localized(title)).font(.headline).foregroundStyle(Color.primary)
+                Text(localized(subtitle)).font(.subheadline).foregroundStyle(Color.secondary)
             }
             Spacer()
-            ForelSwitch(isOn: $isOn)
+            Toggle(localized(title), isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
-    }
-}
-
-struct ForelSwitch: View {
-    @Binding var isOn: Bool
-    var compact: Bool = false
-
-    private var width: CGFloat { compact ? 42 : 46 }
-    private var height: CGFloat { compact ? 23 : 25 }
-    private var knobSize: CGFloat { height - 5 }
-
-    var body: some View {
-        Button {
-            withAnimation(.snappy(duration: 0.16)) {
-                isOn.toggle()
-            }
-        } label: {
-            Capsule()
-                .fill(isOn ? ForelTheme.accent : ForelTheme.surfaceBorder.opacity(0.9))
-                .frame(width: width, height: height)
-                .overlay(alignment: isOn ? .trailing : .leading) {
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: knobSize, height: knobSize)
-                        .shadow(color: Color.black.opacity(0.25), radius: 1, y: 1)
-                        .padding(.horizontal, 3)
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Enabled")
-        .accessibilityValue(isOn ? "On" : "Off")
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -211,17 +193,19 @@ struct QuickFolderRow: View {
         HStack(spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ForelTheme.accent.opacity(0.18))
-                Image(systemName: "folder.fill").font(.system(size: 12)).foregroundStyle(ForelTheme.accent)
+                Image(systemName: "folder.fill").font(.callout).foregroundStyle(ForelTheme.accent)
             }
             .frame(width: 26, height: 26)
 
             Text((folder.path as NSString).lastPathComponent)
-                .font(.system(size: 13))
-                .foregroundStyle(ForelTheme.primaryText)
+                .font(.body)
+                .foregroundStyle(Color.primary)
                 .lineLimit(1)
 
             Spacer()
-            ForelSwitch(isOn: $isOn, compact: true)
+            Toggle((folder.path as NSString).lastPathComponent, isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
         .padding(.vertical, 7)
         .padding(.horizontal, 14)
@@ -236,7 +220,7 @@ struct PickerRow<Value: Hashable, Content: View>: View {
 
     var body: some View {
         HStack {
-            Text(localized(title)).font(.system(size: 13)).foregroundStyle(ForelTheme.primaryText)
+            Text(localized(title)).font(.body).foregroundStyle(Color.primary)
             Spacer()
             Picker("", selection: $selection) { options }
                 .labelsHidden()
@@ -259,9 +243,9 @@ struct SettingsActionRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(localized(title)).font(.system(size: 13, weight: .semibold)).foregroundStyle(ForelTheme.primaryText)
+                Text(localized(title)).font(.headline).foregroundStyle(Color.primary)
                 if let subtitle {
-                    Text(localized(subtitle)).font(.system(size: 11)).foregroundStyle(ForelTheme.secondaryText)
+                    Text(localized(subtitle)).font(.subheadline).foregroundStyle(Color.secondary)
                 }
             }
             Spacer()
@@ -285,16 +269,16 @@ struct QuickPanelFooterButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: systemImage).font(.system(size: 10, weight: .medium))
-                Text(localized(title)).font(.system(size: 11, weight: .medium))
+                Image(systemName: systemImage).font(.caption.weight(.medium))
+                Text(localized(title)).font(.subheadline.weight(.medium))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(ForelTheme.primaryText)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ForelTheme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
+        .foregroundStyle(Color.primary)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ForelTheme.panelSurface))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ForelTheme.panelSurfaceBorder))
     }
 }
 
@@ -307,12 +291,12 @@ struct FooterLink: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: systemImage).font(.system(size: 11))
-                Text(localized(title)).font(.system(size: 12))
+                Image(systemName: systemImage).font(.subheadline)
+                Text(localized(title)).font(.callout)
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(ForelTheme.secondaryText)
+        .foregroundStyle(Color.secondary)
     }
 }
 
@@ -339,7 +323,7 @@ struct AccentColorPicker: View {
                 .frame(width: 22, height: 22)
                 .overlay {
                     if isSelected {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
                     }
                 }
                 .overlay {
@@ -347,7 +331,7 @@ struct AccentColorPicker: View {
                 }
         }
         .buttonStyle(.plain)
-        .help(preset.name)
+        .help(localized(preset.name))
     }
 }
 
@@ -395,7 +379,7 @@ struct ViewHeader<Trailing: View>: View {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(ForelTheme.accent.opacity(0.18))
                     Image(systemName: systemImage)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(ForelTheme.accent)
                 }
                 .frame(width: 34, height: 34)
@@ -404,12 +388,12 @@ struct ViewHeader<Trailing: View>: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(localized(title))
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(ForelTheme.primaryText)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                 Text(localized(subtitle))
-                    .font(.system(size: 11))
-                    .foregroundStyle(ForelTheme.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -426,72 +410,17 @@ extension ViewHeader where Trailing == EmptyView {
     }
 }
 
-// MARK: - Button styles
-
-/// Filled indigo accent button (primary call to action).
-struct PrimaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(ForelTheme.accent.opacity(configuration.isPressed ? 0.7 : 1)))
-            .contentShape(Capsule())
-    }
-}
-
-/// Subtle translucent surface button (secondary action).
-struct SecondaryButtonStyle: ButtonStyle {
-    var role: ButtonRole? = nil
-
-    func makeBody(configuration: Configuration) -> some View {
-        let tint = role == .destructive ? ForelTheme.danger : ForelTheme.primaryText
-        return configuration.label
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(ForelTheme.surface))
-            .overlay(Capsule().strokeBorder(ForelTheme.surfaceBorder))
-            .opacity(configuration.isPressed ? 0.6 : 1)
-            .contentShape(Capsule())
-    }
-}
-
-/// Compact circular icon button.
-struct IconButtonStyle: ButtonStyle {
-    var role: ButtonRole? = nil
-
-    func makeBody(configuration: Configuration) -> some View {
-        let tint = role == .destructive ? ForelTheme.danger : ForelTheme.secondaryText
-        return configuration.label
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(tint)
-            .frame(width: 28, height: 28)
-            .background(Circle().fill(ForelTheme.surface))
-            .overlay(Circle().strokeBorder(ForelTheme.surfaceBorder))
-            .opacity(configuration.isPressed ? 0.6 : 1)
-            .contentShape(Circle())
-    }
-}
-
 // MARK: - Inputs
 
-/// Dark glass text field matching the surface styling.
-struct GlassField: View {
+/// Text field in the system's bordered style. A named wrapper so every
+/// field in the app changes together if the style ever needs to.
+struct ForelTextField: View {
     let placeholder: String
     @Binding var text: String
 
     var body: some View {
         TextField(placeholder, text: $text)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13))
-            .foregroundStyle(ForelTheme.primaryText)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ForelTheme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
+            .textFieldStyle(.roundedBorder)
     }
 }
 
@@ -508,8 +437,8 @@ struct ScriptEditor: View {
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(ForelTheme.secondaryText)
+                        .font(.system(.callout, design: .monospaced))
+                        .foregroundStyle(Color.secondary)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 8)
                         .allowsHitTesting(false)
@@ -580,10 +509,10 @@ struct FolderField: View {
     var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(ForelTheme.secondaryText)
+                Image(systemName: "folder").font(.subheadline).foregroundStyle(Color.secondary)
                 Text(path.isEmpty ? placeholder : path)
-                    .font(.system(size: 12))
-                    .foregroundStyle(path.isEmpty ? ForelTheme.secondaryText : ForelTheme.primaryText)
+                    .font(.callout)
+                    .foregroundStyle(path.isEmpty ? Color.secondary : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
@@ -593,7 +522,7 @@ struct FolderField: View {
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ForelTheme.surface))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
 
-            Button("Choose…", action: choose).buttonStyle(SecondaryButtonStyle())
+            Button("Choose…", action: choose).buttonStyle(.bordered)
         }
     }
 
@@ -662,9 +591,9 @@ struct ColorLabelPicker: View {
                 .frame(width: 22, height: 22)
                 .overlay {
                     if color == nil {
-                        Image(systemName: "slash.circle").font(.system(size: 12)).foregroundStyle(ForelTheme.secondaryText)
+                        Image(systemName: "slash.circle").font(.callout).foregroundStyle(Color.secondary)
                     } else if isSelected {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
                     }
                 }
                 .overlay {
