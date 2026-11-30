@@ -115,7 +115,6 @@ final class AppModel: ObservableObject {
     private var ruleTestTask: Task<PreviewResult, Never>?
     private var ruleTestGeneration = 0
     @Published var showHazelImportAssistant = false
-    @Published private var ruleExpansionPreferences = RuleExpansionPreferences()
 
     let db: Database
     private let coordinator: WatcherCoordinator
@@ -210,7 +209,6 @@ final class AppModel: ObservableObject {
         let storedMaxDays = db.withLock { db in (try? db.getSetting("history_max_days")).flatMap { Int($0) } }
         self.historyMaxDays = min(max(storedMaxDays ?? 30, 1), 30)
 
-        self.ruleExpansionPreferences = db.withLock { db in RuleExpansionPreferences.load(from: db) }
         self.aiSettings = db.withLock { db in AISettings.load(from: db) }
         self.rememberReviews = db.withLock { db in (try? db.getSetting("ai_remember_reviews")) != "0" }
         self.rememberedReviewCount = db.withLock { db in (try? db.countReviewRecords()) ?? 0 }
@@ -630,9 +628,11 @@ final class AppModel: ObservableObject {
     }
 
     func reloadRules() {
-        guard let folderId = selectedFolderId else { rules = []; linkedFolderCounts = [:]; return }
+        guard let folderId = selectedFolderId else { rules = []; linkedFolderCounts = [:]; selectedRuleIds = []; return }
         rules = db.withLock { db in (try? db.listRules(folderId: folderId)) ?? [] }
         linkedFolderCounts = db.withLock { db in (try? db.linkedFolderCounts(folderId: folderId)) ?? [:] }
+        // A selection can only point at rules that are still here.
+        selectedRuleIds.formIntersection(Set(rules.map(\.id)))
         reloadRuleRunStats()
         refreshRuleDiagnostics()
         scheduleBoundaryRecheck()
@@ -677,22 +677,6 @@ final class AppModel: ObservableObject {
 
     func runStats(for rule: Rule) -> RuleRunStats? {
         ruleRunStats.first { $0.id == rule.id }
-    }
-
-    func isRuleExpanded(_ rule: Rule) -> Bool {
-        ruleExpansionPreferences.isExpanded(rule)
-    }
-
-    func toggleRuleExpanded(_ rule: Rule) {
-        db.withLock { db in ruleExpansionPreferences.toggle(rule, in: db) }
-    }
-
-    private func clearRuleExpansionState(_ ruleId: String) {
-        db.withLock { db in ruleExpansionPreferences.clear(ruleId: ruleId, in: db) }
-    }
-
-    private func clearRuleExpansionState(_ ruleIds: Set<String>) {
-        db.withLock { db in ruleExpansionPreferences.clear(ruleIds: ruleIds, in: db) }
     }
 
     var totalSuccessCount30d: Int { ruleRunStats.reduce(0) { $0 + $1.successCount } }
@@ -772,12 +756,8 @@ final class AppModel: ObservableObject {
     }
 
     func removeFolder(_ folder: WatchedFolder) {
-        let removedRuleIds = db.withLock { db in
-            Set(((try? db.listRules(folderId: folder.id)) ?? []).map(\.id))
-        }
         coordinator.remove(folder.path)
         db.withLock { db in try? db.deleteFolder(folder.id) }
-        clearRuleExpansionState(removedRuleIds)
         reloadFolders()
     }
 
@@ -877,7 +857,6 @@ final class AppModel: ObservableObject {
 
     func deleteRule(_ rule: Rule) {
         db.withLock { db in try? db.deleteRule(rule.id) }
-        clearRuleExpansionState(rule.id)
         if !paused { coordinator.refreshWatchedPaths() }
         reloadRules()
     }
@@ -981,7 +960,6 @@ final class AppModel: ObservableObject {
         db.withLock { db in
             for rule in rules { try? db.deleteRule(rule.id) }
         }
-        clearRuleExpansionState(Set(rules.map(\.id)))
         if !paused { coordinator.refreshWatchedPaths() }
         reloadRules()
     }
@@ -1014,7 +992,6 @@ final class AppModel: ObservableObject {
             showError(error)
             return
         }
-        clearRuleExpansionState(rule.id)
         if !paused { coordinator.refreshWatchedPaths() }
         reloadRules()
         let destination = folders.first { $0.id == folderId }?.path.split(separator: "/").last.map(String.init) ?? "folder"
@@ -1023,10 +1000,6 @@ final class AppModel: ObservableObject {
             hasFailures: false,
             folderId: selectedFolderId ?? ""
         ))
-    }
-
-    func collapseAllRules() {
-        db.withLock { db in ruleExpansionPreferences.collapseAll(rules, in: db) }
     }
 
     func reorderRules(_ ruleIds: [String]) {
@@ -1388,6 +1361,40 @@ final class AppModel: ObservableObject {
     func startNewRule() {
         guard let folderId = selectedFolderId else { return }
         startNewRule(named: "New Rule", inFolder: folderId)
+    }
+
+    // MARK: - Rule selection
+
+    /// Rules selected in the table. It lives here so the Rules menu (Edit,
+    /// Move Up/Down, Enable…) acts on the same selection the table shows.
+    @Published var selectedRuleIds: Set<String> = []
+
+    var selectedRules: [Rule] {
+        rules.filter { selectedRuleIds.contains($0.id) }
+    }
+
+    /// The selection when it's exactly one rule — what Edit and Move act on.
+    var selectedRule: Rule? {
+        selectedRules.count == 1 ? selectedRules[0] : nil
+    }
+
+    /// Set to open the rule editor on a rule (Return, ⌘O).
+    @Published var pendingEditRule: Rule?
+
+    func editSelectedRule() {
+        guard let rule = selectedRule else { return }
+        detailRoute = .rules
+        pendingEditRule = rule
+    }
+
+    /// Moves the selected rule one step in execution order (up: -1, down: +1).
+    func moveSelectedRule(by delta: Int) {
+        guard let rule = selectedRule,
+              let index = rules.firstIndex(where: { $0.id == rule.id }),
+              rules.indices.contains(index + delta) else { return }
+        var ids = rules.map(\.id)
+        ids.swapAt(index, index + delta)
+        reorderRules(ids)
     }
 
     // MARK: - Sidebar selection

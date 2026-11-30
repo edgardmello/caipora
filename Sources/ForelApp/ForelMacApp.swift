@@ -141,6 +141,16 @@ private struct RulesMenuCommands: View {
         Button("New Rule") { model.startNewRule() }
             .keyboardShortcut("n", modifiers: .command)
             .disabled(!hasFolder)
+        Button("Edit Rule…") { model.editSelectedRule() }
+            .keyboardShortcut("o", modifiers: .command)
+            .disabled(model.selectedRule == nil)
+        Button("Move Up") { model.moveSelectedRule(by: -1) }
+            .keyboardShortcut(.upArrow, modifiers: [.control, .command])
+            .disabled(!canMoveSelected(by: -1))
+        Button("Move Down") { model.moveSelectedRule(by: 1) }
+            .keyboardShortcut(.downArrow, modifiers: [.control, .command])
+            .disabled(!canMoveSelected(by: 1))
+        Divider()
         Button("Run Now") { model.runNow() }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!hasFolder || model.isRunningNow)
@@ -149,6 +159,11 @@ private struct RulesMenuCommands: View {
             .disabled(!hasFolder || model.isPreviewing)
         Button("Coming Up in the Next 24 Hours") { model.previewUpcoming() }
             .disabled(!hasFolder || model.isPreviewing || !model.selectedFolderHasTimedRules)
+        Divider()
+        Button("Enable All") { model.setRulesEnabled(model.rules, true) }
+            .disabled(!hasFolder || !model.rules.contains { !$0.enabled })
+        Button("Disable All") { model.setRulesEnabled(model.rules, false) }
+            .disabled(!hasFolder || !model.rules.contains { $0.enabled })
         Divider()
         Button("Check Rules…") { showOrganizing(.check) }
         Button("Folder Flow…") { showOrganizing(.flow) }
@@ -165,5 +180,11 @@ private struct RulesMenuCommands: View {
     private func showOrganizing(_ sheet: RuleOrganizingSheet) {
         model.detailRoute = .rules
         model.requestedOrganizingSheet = sheet
+    }
+
+    private func canMoveSelected(by delta: Int) -> Bool {
+        guard let rule = model.selectedRule,
+              let index = model.rules.firstIndex(where: { $0.id == rule.id }) else { return false }
+        return model.rules.indices.contains(index + delta)
     }
 }

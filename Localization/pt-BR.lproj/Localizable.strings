@@ -1,8 +1,8 @@
 /* Forel: Portuguese (Brazil). Keys are the English UI text. */
 
+" and " = " e ";
+" or " = " ou ";
 "A password typed in the URL (user:password@host) is saved in your Keychain when you save the rule, not in Forel's database." = "Uma senha digitada na URL (usuario:senha@host) é guardada nas suas Chaves ao salvar a regra, e não no banco de dados do Forel.";
-"AI Features" = "Recursos de IA";
-"AI features" = "Recursos de IA";
 "About" = "Sobre";
 "About Forel" = "Sobre o Forel";
 "Accent color" = "Cor de destaque";
@@ -69,7 +69,6 @@
 "Clear the event log?" = "Limpar o registro de eventos?";
 "Clear…" = "Limpar…";
 "Close" = "Fechar";
-"Collapse all rules" = "Recolher todas as regras";
 "Color label" = "Etiqueta de cor";
 "Coming Up in the Next 24 Hours" = "Nas Próximas 24 Horas";
 "Coming Up in the Next 24 Hours…" = "Nas Próximas 24 Horas…";
@@ -102,7 +101,6 @@
 "Describe what to do with each matching file, e.g. “strip the GPS location from photos” or “convert videos to MP4 with ffmpeg”." = "Descreva o que fazer com cada arquivo que combinar, por exemplo “remover a localização GPS das fotos” ou “converter vídeos para MP4 com ffmpeg”.";
 "Destination folder" = "Pasta de destino";
 "Destination folder, e.g. ~/Downloads/Backup/{year}-{month}" = "Pasta de destino, por exemplo ~/Downloads/Backup/{year}-{month}";
-"Detailed list" = "Lista detalhada";
 "Diagnostics" = "Diagnóstico";
 "Direction" = "Direção";
 "Directory" = "Pasta";
@@ -138,7 +136,6 @@
 "File removed" = "Arquivo removido";
 "Filter" = "Filtrar";
 "Filter by file, rule or message" = "Filtrar por arquivo, regra ou mensagem";
-"Filter by name, condition or action" = "Filtrar por nome, condição ou ação";
 "Filter by rule, file or action" = "Filtrar por regra, arquivo ou ação";
 "Find Rule…" = "Encontrar Regra…";
 "Find a rule in any folder, or start a new one (⌘K)" = "Encontrar uma regra em qualquer pasta ou começar uma nova (⌘K)";
@@ -217,7 +214,6 @@
 "New Rule" = "Nova Regra";
 "No actions configured for this rule." = "Nenhuma ação configurada para esta regra.";
 "No activity yet" = "Nenhuma atividade ainda";
-"No folder selected" = "Nenhuma pasta selecionada";
 "No folders yet" = "Nenhuma pasta ainda";
 "No items matched — the rule's conditions failed on every scanned file. Samples below show which conditions didn't pass." = "Nenhum item combinou: as condições da regra falharam em todos os arquivos verificados. Os exemplos abaixo mostram quais condições não passaram.";
 "No options for this action." = "Esta ação não tem opções.";
@@ -259,7 +255,6 @@
 "Photo date taken" = "Data da foto";
 "Photos" = "Fotos";
 "Pick a file to see why each rule did or didn't act on it" = "Escolha um arquivo para ver por que cada regra agiu ou não sobre ele";
-"Pick a folder on the left to see its rules." = "Escolha uma pasta à esquerda para ver as regras dela.";
 "Playlist:" = "Playlist:";
 "Preview (Dry Run)" = "Pré-visualizar (Simular)";
 "Privacy" = "Privacidade";
@@ -308,7 +303,6 @@
 "Script File" = "Arquivo de Script";
 "Script file" = "Arquivo de script";
 "Search rules, conditions and actions" = "Buscar regras, condições e ações";
-"Select" = "Selecionar";
 "Send" = "Enviar";
 "Sends your description and the names of installed tools — no file names or contents." = "Envia sua descrição e os nomes das ferramentas instaladas, sem nomes nem conteúdo de arquivos.";
 "Service" = "Serviço";
@@ -328,7 +322,6 @@
 "Show in Activity" = "Mostrar em Atividade";
 "Show in Finder" = "Mostrar no Finder";
 "Show menu bar icon" = "Mostrar ícone na barra de menus";
-"Show rules as a detailed list or as a table" = "Mostrar as regras como lista detalhada ou como tabela";
 "Show this rule's scope, conditions and actions as JSON, to read or copy" = "Mostrar o alcance, as condições e as ações desta regra em JSON, para ler ou copiar";
 "Shows what rules that wait (such as \"Date Added is older than 1 day\") will do here within a day, without changing anything" = "Mostra o que as regras que esperam (como \"Data de inclusão é mais antiga que 1 dia\") vão fazer aqui em até um dia, sem mudar nada";
 "Size" = "Tamanho";
@@ -349,7 +342,6 @@
 "Sync to folder" = "Sincronizar com a pasta";
 "System" = "Sistema";
 "TV" = "TV";
-"Table with inspector" = "Tabela com inspetor";
 "Tags" = "Etiquetas";
 "Test" = "Testar";
 "Test results" = "Resultado do teste";
@@ -534,7 +526,6 @@
 "Forel %@ needs macOS %@ or later. This Mac runs macOS %@, so Forel stays on the version you have." = "O Forel %@ precisa do macOS %@ ou posterior. Este Mac usa o macOS %@, então o Forel permanece na versão atual.";
 "Forel couldn't check whether version %@ can run on this Mac. Try again later." = "O Forel não conseguiu verificar se a versão %@ roda neste Mac. Tente novamente mais tarde.";
 "Add Folder…" = "Adicionar Pasta…";
-"Filter by name, condition or action" = "Filtrar por nome, condição ou ação";
 "New Rule (⌘N)" = "Nova Regra (⌘N)";
 "Rules here only run when you choose Run Now." = "As regras desta pasta só rodam quando você escolhe Executar Agora.";
 "Turn Off Watching" = "Desativar Vigilância";
