@@ -1,2 +1,10 @@
 /* English is the source language: keys are shown as written. */
 "Forel" = "Forel";
+"Add Folder…" = "Add Folder…";
+"Filter by name, condition or action" = "Filter by name, condition or action";
+"New Rule (⌘N)" = "New Rule (⌘N)";
+"Rules here only run when you choose Run Now." = "Rules here only run when you choose Run Now.";
+"Turn Off Watching" = "Turn Off Watching";
+"Turn On" = "Turn On";
+"Turn On Watching" = "Turn On Watching";
+"Watching is off for this folder" = "Watching is off for this folder";

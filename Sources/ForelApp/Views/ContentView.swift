@@ -23,17 +23,16 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 280, ideal: 270, max: 320)
-                .toolbar(removing: .sidebarToggle)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 400)
         } detail: {
-            switch model.detailRoute {
-            case .rules:
-                RuleListView()
-            case .history:
-                HistoryView()
+            detail
+        }
+        .navigationTitle(windowTitle)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                watchingButton
             }
         }
-        .toolbarBackground(ForelTheme.background, for: .windowToolbar)
         .alert(localized(model.alertTitle), isPresented: errorBinding) {
             Button("OK") { model.errorMessage = nil }
         } message: {
@@ -61,6 +60,73 @@ struct ContentView: View {
         // ForelTheme.accent is a plain static var, not observable; bumping the
         // identity here forces every descendant to rebuild and re-read it.
         .id(model.accentVersion)
+    }
+
+    /// The window title names what's in front of the user — the selected
+    /// folder, or Activity — instead of the app name.
+    private var windowTitle: String {
+        switch model.detailRoute {
+        case .history:
+            return localized("Activity")
+        case .rules:
+            if let path = model.folders.first(where: { $0.id == model.selectedFolderId })?.path {
+                return (path as NSString).lastPathComponent
+            }
+            return "Forel"
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch model.detailRoute {
+        case .rules:
+            if model.selectedFolderId == nil {
+                noFolders
+            } else {
+                RuleListView()
+            }
+        case .history:
+            HistoryView()
+        }
+    }
+
+    private var noFolders: some View {
+        ContentUnavailableView {
+            Label("No folders yet", systemImage: "folder.badge.plus")
+        } description: {
+            Text("Add a folder to start automating files.")
+        } actions: {
+            Button("Add Folder…", action: addFolder)
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// Watching is a single switch for the whole app, so it sits by the
+    /// sidebar toggle rather than among the selected folder's actions.
+    /// Paused is the state worth noticing, so that's the one that's tinted.
+    @ViewBuilder
+    private var watchingButton: some View {
+        let button = Button {
+            model.togglePaused()
+        } label: {
+            Label(
+                localized(model.paused ? "Resume Watching" : "Pause Watching"),
+                systemImage: model.paused ? "play.circle.fill" : "pause.circle"
+            )
+        }
+        .help(localized(model.paused ? "Resume Watching" : "Pause Watching"))
+
+        if model.paused {
+            button.tint(.orange)
+        } else {
+            button
+        }
+    }
+
+    private func addFolder() {
+        if let path = FolderPicker.choose() {
+            model.addFolder(path: path)
+        }
     }
 
     private var sharedImportBinding: Binding<Bool> {

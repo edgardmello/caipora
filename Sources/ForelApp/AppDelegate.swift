@@ -79,8 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.mainWindow = nil }
         }
-        window.title = "Forel"
-        window.titleVisibility = .hidden
+        // Don't set window.title here: SwiftUI owns it (navigationTitle names
+        // the selected folder or Activity) and writing "Forel" here would
+        // override the restored selection's title at launch.
+        window.titleVisibility = .visible
         // Bring the window to the front (and Forel into the Dock) whenever
         // it's shown: SwiftUI orders it in at launch, but an LSUIElement app
         // isn't activated, so it otherwise opens behind other apps' windows.

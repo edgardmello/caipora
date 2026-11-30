@@ -282,24 +282,6 @@ struct QuickPanelFooterButton: View {
     }
 }
 
-/// Borderless footer link, e.g. "Settings" / "Quit".
-struct FooterLink: View {
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: systemImage).font(.subheadline)
-                Text(localized(title)).font(.callout)
-            }
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.secondary)
-    }
-}
-
 /// Swatch picker for the app's accent colour presets, used in Settings.
 struct AccentColorPicker: View {
     @Binding var selection: AccentPreset
