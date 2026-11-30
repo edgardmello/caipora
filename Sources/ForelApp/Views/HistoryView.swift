@@ -18,17 +18,35 @@ import SwiftUI
 import AppKit
 import ForelCore
 
+/// Activity: what the rules did (Action History, kept in the database and
+/// undoable) and what the watcher saw this session (Event Log). The window
+/// title already says "Activity", so the view starts with its toolbar.
+enum ActivityTab: String, CaseIterable, Identifiable {
+    case eventLog, actionHistory
+    var id: String { rawValue }
+    var label: String { self == .eventLog ? "Event Log" : "Action History" }
+}
+
+/// Action History / Event Log switch, shared by both tabs' toolbars.
+struct ActivityTabPicker: View {
+    @AppStorage("activityTab") private var tabRaw = ActivityTab.actionHistory.rawValue
+
+    var body: some View {
+        Picker("View", selection: $tabRaw) {
+            ForEach(ActivityTab.allCases) { Text($0.label).tag($0.rawValue) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
 struct HistoryView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("activityTab") private var tabRaw = ActivityTab.actionHistory.rawValue
     @State private var historySearchText = ""
     @State private var isConfirmingClearHistory = false
-
-    enum ActivityTab: String, CaseIterable, Identifiable {
-        case eventLog, actionHistory
-        var id: String { rawValue }
-        var label: String { self == .eventLog ? "Event Log" : "Action History" }
-    }
+    @State private var searchTask: Task<Void, Never>?
 
     private var tab: ActivityTab { ActivityTab(rawValue: tabRaw) ?? .actionHistory }
 
@@ -58,36 +76,21 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ViewHeader(title: "Activity", subtitle: subtitle, systemImage: "clock.arrow.circlepath") {
-                Button {
-                    model.detailRoute = .rules
-                } label: {
-                    Image(systemName: "chevron.backward")
-                }
-                .buttonStyle(.bordered)
-                .help("Back to rules")
-            }
-
-            Picker("View", selection: $tabRaw) {
-                ForEach(ActivityTab.allCases) { Text($0.label).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 280)
-
-            if tab == .eventLog {
+        Group {
+            switch tab {
+            case .eventLog:
                 EventLogView()
-            } else {
+            case .actionHistory:
                 actionHistory
             }
         }
-        .padding(16)
-        .frame(minWidth: 460)
-        .background(ForelTheme.background)
+        .navigationSubtitle(subtitle)
         .onAppear {
             historySearchText = model.historySearch
             model.reloadHistory()
+        }
+        .sheet(item: explanationBinding) { explanation in
+            FileExplanationView(explanation: explanation, onClose: { model.fileExplanation = nil })
         }
         .confirmationDialog("Clear Action History?", isPresented: $isConfirmingClearHistory, titleVisibility: .visible) {
             Button("Clear \(model.historyTotalCount) Recorded Action\(model.historyTotalCount == 1 ? "" : "s")", role: .destructive) {
@@ -107,109 +110,117 @@ struct HistoryView: View {
         return model.historySearch.isEmpty ? "\(count) \(noun)" : "\(count) \(noun) match “\(model.historySearch)”"
     }
 
-    @ViewBuilder
+    // MARK: - Action History
+
     private var actionHistory: some View {
-            HStack(spacing: 8) {
-                ForelTextField(placeholder: "Filter by rule, file or action", text: $historySearchText)
-                    .frame(maxWidth: 220)
-                    .onChange(of: historySearchText) { text in
-                        model.setHistorySearch(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        Group {
+            if batches.isEmpty {
+                emptyState
+            } else {
+                historyList
+            }
+        }
+        .frame(minWidth: 460)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                ActivityTabPicker()
+                folderFilter
+                Menu {
+                    Button("Explain a File…") { chooseFileToExplain() }
+                        .help("Pick a file to see why each rule did or didn't act on it")
+                    Divider()
+                    Button("Clear History…", role: .destructive) {
+                        isConfirmingClearHistory = true
                     }
-
-                Image(systemName: "folder")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.secondary)
-                Picker("Directory", selection: Binding(
-                    get: { model.historyFolderFilterId ?? "" },
-                    set: { model.setHistoryFolderFilter($0.isEmpty ? nil : $0) }
-                )) {
-                    Text("All directories").tag("")
-                    ForEach(model.folders, id: \.id) { folder in
-                        Text((folder.path as NSString).lastPathComponent).tag(folder.id)
-                    }
+                    .disabled(model.historyTotalCount == 0)
+                } label: {
+                    Label("Activity Actions", systemImage: "ellipsis.circle")
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(maxWidth: 220, alignment: .leading)
-
-                Spacer()
-
                 if model.isLoadingHistory || model.isExplainingFile {
                     ProgressView()
                         .controlSize(.small)
                 }
-
-                Button {
-                    chooseFileToExplain()
-                } label: {
-                    Label("Explain a File…", systemImage: "questionmark.circle")
-                }
-                .buttonStyle(.bordered)
-                .help("Pick a file to see why each rule did or didn't act on it")
-                .sheet(item: explanationBinding) { explanation in
-                    FileExplanationView(explanation: explanation, onClose: { model.fileExplanation = nil })
-                }
             }
+        }
+        .searchable(
+            text: $historySearchText,
+            placement: .toolbar,
+            prompt: "Filter by rule, file or action"
+        )
+        .onChange(of: historySearchText) { _, text in
+            // The history lives in the database, so wait for a pause in typing.
+            searchTask?.cancel()
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            searchTask = Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                model.setHistorySearch(trimmed)
+            }
+        }
+    }
 
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(batches, id: \.id) { batch in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                SectionLabel(title: relativeLabel(batch.entries.first?.createdAt))
-                                Spacer()
-                                if undoableCount(batch.entries) > 0 {
-                                    Button("Undo Batch (\(undoableCount(batch.entries)))") {
-                                        model.undoBatch(batch.id)
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
+    private var historyList: some View {
+        List {
+            ForEach(batches, id: \.id) { batch in
+                Section {
+                    ForEach(batch.entries, id: \.id) { entry in
+                        HistoryRow(entry: entry)
+                            .onAppear { model.loadMoreHistoryIfNeeded(currentEntry: entry) }
+                    }
+                } header: {
+                    HStack {
+                        Text(relativeLabel(batch.entries.first?.createdAt))
+                        // A single entry has its own Undo in the row.
+                        if undoableCount(batch.entries) > 1 {
+                            Spacer()
+                            Button("Undo Batch (\(undoableCount(batch.entries)))") {
+                                model.undoBatch(batch.id)
                             }
-                            BatchHistorySection(entries: batch.entries)
+                            .controlSize(.small)
                         }
                     }
-
-                    if model.hasMoreHistory {
-                        ProgressView()
-                            .controlSize(.small)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .onAppear { model.loadMoreHistoryIfNeeded() }
-                    }
-
-                    if batches.isEmpty {
-                        emptyState
-                    }
                 }
             }
-            .scrollIndicators(.never)
 
-            if !batches.isEmpty, model.historySearch.isEmpty {
-                HStack {
-                    Spacer()
-                    Button("Clear History…", role: .destructive) {
-                        isConfirmingClearHistory = true
-                    }
-                    .buttonStyle(.bordered)
-                }
+            if model.hasMoreHistory {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .onAppear { model.loadMoreHistoryIfNeeded() }
             }
+        }
+        .listStyle(.inset)
+        .textSelection(.enabled)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.largeTitle)
-                .foregroundStyle(Color.secondary)
-            Text(model.historySearch.isEmpty ? "No activity yet" : "No actions match the filter")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.primary)
+        ContentUnavailableView {
+            Label(
+                model.historySearch.isEmpty && model.historyFolderFilterId == nil
+                    ? "No activity yet" : "No actions match the filter",
+                systemImage: "clock.arrow.circlepath"
+            )
+        } description: {
             Text("Actions performed by your rules will appear here.")
-                .font(.subheadline)
-                .foregroundStyle(Color.secondary)
-                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 50)
+    }
+
+    // MARK: - Shared toolbar pieces
+
+    private var folderFilter: some View {
+        Picker("Directory", selection: Binding(
+            get: { model.historyFolderFilterId ?? "" },
+            set: { model.setHistoryFolderFilter($0.isEmpty ? nil : $0) }
+        )) {
+            Text("All directories").tag("")
+            ForEach(model.folders, id: \.id) { folder in
+                Text((folder.path as NSString).lastPathComponent).tag(folder.id)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .frame(maxWidth: 220, alignment: .leading)
     }
 
     /// Number of still-applied, reversible entries in a batch — drives whether
@@ -226,90 +237,44 @@ struct HistoryView: View {
     }
 }
 
-private struct HistoryFileGroup: Identifiable {
-    let id: String
-    var paths: Set<String>
-    var entries: [HistoryEntry]
-
-    var title: String {
-        let path = entries.first?.originalPath ?? id
-        return (path as NSString).lastPathComponent
-    }
-}
-
-private struct BatchHistorySection: View {
-    @EnvironmentObject var model: AppModel
-    let entries: [HistoryEntry]
-
-    private var groups: [HistoryFileGroup] {
-        var groups: [HistoryFileGroup] = []
-        for entry in entries {
-            let touched = Set([entry.originalPath, entry.resultPath])
-            if let index = groups.firstIndex(where: { !$0.paths.isDisjoint(with: touched) }) {
-                groups[index].paths.formUnion(touched)
-                groups[index].entries.append(entry)
-            } else {
-                groups.append(HistoryFileGroup(id: entry.id, paths: touched, entries: [entry]))
-            }
-        }
-        return groups
-    }
-
-    var body: some View {
-        LazyVStack(spacing: 10) {
-            ForEach(groups) { group in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(group.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 10)
-                        .padding(.bottom, 2)
-
-                    ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                        HistoryRow(entry: entry)
-                            .onAppear { model.loadMoreHistoryIfNeeded(currentEntry: entry) }
-                        if index != group.entries.count - 1 {
-                            Divider().overlay(ForelTheme.divider).padding(.leading, 46)
-                        }
-                    }
-                }
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ForelTheme.surface))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
-            }
-        }
-        .textSelection(.enabled)
-    }
-}
-
 private struct HistoryRow: View {
     @EnvironmentObject var model: AppModel
     let entry: HistoryEntry
 
+    /// Where the file is now, or where it was when nothing moved it.
+    private var currentPath: String {
+        entry.resultPath.isEmpty ? entry.originalPath : entry.resultPath
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                Circle().fill(ForelTheme.accent.opacity(0.16))
-                Image(systemName: icon).font(.subheadline).foregroundStyle(ForelTheme.accent)
-            }
-            .frame(width: 28, height: 28)
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(statusColor)
+                .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(entry.ruleName) · \(label)")
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Color.primary)
-                Text("\(entry.originalPath) → \(entry.resultPath)")
-                    .font(.caption)
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                if entry.resultPath.isEmpty || entry.resultPath == entry.originalPath {
+                    Text(entry.originalPath)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } else {
+                    Text("\(entry.originalPath) → \(entry.resultPath)")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 if let message = entry.message, !message.isEmpty {
                     Text(message)
                         .font(.system(.caption, design: entry.actionKind == .runScript ? .monospaced : .default))
                         .foregroundStyle(entry.status == .applied ? Color.secondary : statusColor)
                         .lineLimit(4)
-                        .textSelection(.enabled)
-                        .help(message)
                 }
             }
 
@@ -319,13 +284,25 @@ private struct HistoryRow: View {
                 statusBadge
             } else if entry.status == .applied && entry.reversible {
                 Button("Undo") { model.undo(entry) }
-                    .buttonStyle(.bordered)
+                    .controlSize(.small)
             } else {
                 statusBadge
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 12)
+        .padding(.vertical, 2)
+        .help(currentPath)
+        .contextMenu {
+            if entry.status == .applied && entry.reversible {
+                Button("Undo") { model.undo(entry) }
+            }
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: currentPath)])
+            }
+            Button("Copy Path") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(currentPath, forType: .string)
+            }
+        }
     }
 
     private var label: String {

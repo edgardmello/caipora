@@ -10,6 +10,7 @@
 "Actions" = "Ações";
 "Actions performed by your rules will appear here." = "As ações feitas pelas suas regras aparecem aqui.";
 "Activity" = "Atividade";
+"Activity Actions" = "Ações da Atividade";
 "Activity history" = "Histórico de atividade";
 "Add Folder" = "Adicionar Pasta";
 "Add a condition group — combine it with the others using all / any" = "Adicionar um grupo de condições e combiná-lo com os outros usando todas / qualquer";
@@ -43,7 +44,6 @@
 "Automatic watching is paused" = "A vigilância automática está pausada";
 "Automator workflow" = "Fluxo do Automator";
 "Back to Suggestions" = "Voltar às Sugestões";
-"Back to rules" = "Voltar às regras";
 "Basics" = "Básico";
 "Build" = "Build";
 "Can't find that rule" = "Não foi possível encontrar essa regra";
@@ -65,9 +65,9 @@
 "Clean file name" = "Limpar nome do arquivo";
 "Clear Action History?" = "Apagar o Histórico de Ações?";
 "Clear Event Log" = "Limpar Registro de Eventos";
+"Clear Event Log…" = "Limpar Registro de Eventos…";
 "Clear History…" = "Apagar Histórico…";
 "Clear the event log?" = "Limpar o registro de eventos?";
-"Clear…" = "Limpar…";
 "Close" = "Fechar";
 "Color label" = "Etiqueta de cor";
 "Coming Up in the Next 24 Hours" = "Nas Próximas 24 Horas";
@@ -124,6 +124,7 @@
 "Embedded Script" = "Script Embutido";
 "Enable" = "Ativar";
 "Enable All" = "Ativar Todas";
+"Event Log Actions" = "Ações do Registro de Eventos";
 "Every recorded action in every folder is removed, and none of them can be undone from Forel afterwards. Your files are not changed." = "Todas as ações registradas em todas as pastas são removidas, e nenhuma poderá mais ser desfeita pelo Forel. Seus arquivos não mudam.";
 "Explain a File…" = "Explicar um Arquivo…";
 "Export Rules…" = "Exportar Regras…";

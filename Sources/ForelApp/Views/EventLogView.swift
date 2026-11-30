@@ -61,45 +61,49 @@ struct EventLogView: View {
 
     var body: some View {
         let events = self.events
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ForelTextField(placeholder: "Filter by file, rule or message", text: $searchText)
-                    .frame(maxWidth: 260)
+        Group {
+            if events.isEmpty {
+                emptyState
+            } else {
+                List(events) { event in
+                    EventRow(event: event)
+                }
+                .listStyle(.plain)
+                .textSelection(.enabled)
+            }
+        }
+        .frame(minWidth: 460)
+        .safeAreaInset(edge: .bottom) {
+            Text("Shows the last \(model.eventLog.capacity.formatted()) events since Forel opened. Nothing here is saved to disk.")
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
+                .padding(.vertical, 6)
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                ActivityTabPicker()
+
                 Picker("Show", selection: $filter) {
                     ForEach(Filter.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()
-                Spacer()
-                Button("Clear…") { isConfirmingClear = true }
-                    .buttonStyle(.bordered)
-                    .disabled(model.eventLog.entries().isEmpty)
-            }
 
-            if events.isEmpty {
-                emptyState
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
-                            EventRow(event: event)
-                            if index != events.count - 1 {
-                                Divider().overlay(ForelTheme.divider).padding(.leading, 44)
-                            }
-                        }
-                    }
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ForelTheme.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
-                    .textSelection(.enabled)
+                Menu {
+                    Button("Clear Event Log…", role: .destructive) { isConfirmingClear = true }
+                } label: {
+                    Label("Event Log Actions", systemImage: "ellipsis.circle")
                 }
-                .scrollIndicators(.never)
+                .help("Clear Event Log")
+                .disabled(model.eventLog.entries().isEmpty)
             }
-
-            Text("Shows the last \(model.eventLog.capacity.formatted()) events since Forel opened. Nothing here is saved to disk.")
-                .font(.caption)
-                .foregroundStyle(Color.secondary)
         }
+        .searchable(
+            text: $searchText,
+            placement: .toolbar,
+            prompt: "Filter by file, rule or message"
+        )
         .confirmationDialog("Clear the event log?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
             Button("Clear Event Log", role: .destructive) { model.eventLog.clear() }
             Button("Cancel", role: .cancel) {}
@@ -109,22 +113,16 @@ struct EventLogView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "waveform.path.ecg")
-                .font(.largeTitle)
-                .foregroundStyle(Color.secondary)
-            Text(model.eventLog.entries().isEmpty ? "No events since Forel opened" : "No events match the filter")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.primary)
+        ContentUnavailableView {
+            Label(
+                model.eventLog.entries().isEmpty ? "No events since Forel opened" : "No events match the filter",
+                systemImage: "waveform.path.ecg"
+            )
+        } description: {
             Text(model.paused
                  ? "Watching is paused. Resume it, or use Run Now, to see events here."
                  : "Files the watcher sees, and what your rules do with them, appear here as they happen.")
-                .font(.subheadline)
-                .foregroundStyle(Color.secondary)
-                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.vertical, 50)
     }
 }
 
@@ -141,13 +139,10 @@ private struct EventRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            ZStack {
-                Circle().fill(tint.opacity(0.14))
-                Image(systemName: event.kind.iconSystemName)
-                    .font(.subheadline)
-                    .foregroundStyle(tint)
-            }
-            .frame(width: 24, height: 24)
+            Image(systemName: event.kind.iconSystemName)
+                .font(.subheadline)
+                .foregroundStyle(tint)
+                .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -171,7 +166,6 @@ private struct EventRow: View {
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .help(path)
                 }
             }
 
@@ -181,8 +175,7 @@ private struct EventRow: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(Color.secondary)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 12)
+        .padding(.vertical, 2)
         .contextMenu {
             if let path = event.path {
                 Button("Show in Finder") {
