@@ -6,12 +6,15 @@
 "About" = "Sobre";
 "About Forel" = "Sobre o Forel";
 "Accent color" = "Cor de destaque";
+"Action" = "Ação";
 "Action options" = "Opções da ação";
 "Actions" = "Ações";
 "Actions performed by your rules will appear here." = "As ações feitas pelas suas regras aparecem aqui.";
+"Actions run from top to bottom." = "As ações são executadas de cima para baixo.";
 "Activity" = "Atividade";
 "Activity Actions" = "Ações da Atividade";
 "Activity history" = "Histórico de atividade";
+"Add action" = "Adicionar ação";
 "Add Folder" = "Adicionar Pasta";
 "Add a condition group — combine it with the others using all / any" = "Adicionar um grupo de condições e combiná-lo com os outros usando todas / qualquer";
 "Add a folder to start automating files." = "Adicione uma pasta para começar a automatizar arquivos.";
@@ -20,6 +23,7 @@
 "Add a watched folder first to create rules." = "Adicione uma pasta vigiada primeiro para criar regras.";
 "Add comment" = "Adicionar comentário";
 "Add condition" = "Adicionar condição";
+"Add group" = "Adicionar grupo";
 "Add tag" = "Adicionar etiqueta";
 "Add the reviews exported from another Mac; ones this Mac already has keep their newest version" = "Adiciona as revisões exportadas de outro Mac; as que este Mac já tem ficam na versão mais recente";
 "Adds Generate Code to script actions and Review with AI to the rule editor and the rule list's right-click menu. They run only when you press them." = "Adiciona Gerar Código às ações de script e Revisar com IA ao editor de regras e ao menu de clique direito da lista de regras. Só rodam quando você aperta o botão.";
@@ -36,12 +40,15 @@
 "App name" = "Nome do app";
 "Appearance" = "Aparência";
 "Append to {content:…} captures: |title, |upper, |lower, or |pad2–|pad9 to zero-pad page numbers" = "Acrescente às capturas {content:…}: |title, |upper, |lower ou |pad2–|pad9 para completar números de página com zeros";
+"Apple Intelligence" = "Apple Intelligence";
 "Application" = "Aplicativo";
 "Apply Order" = "Aplicar Ordem";
 "Archive" = "Compactar";
+"Attribute" = "Atributo";
 "Automatic updates" = "Atualizações automáticas";
 "Automatic watching" = "Vigilância automática";
 "Automatic watching is paused" = "A vigilância automática está pausada";
+"Automation" = "Automação";
 "Automator workflow" = "Fluxo do Automator";
 "Back to Suggestions" = "Voltar às Sugestões";
 "Basics" = "Básico";
@@ -77,6 +84,7 @@
 "Conditions decide which files match; actions decide what happens" = "As condições decidem quais arquivos combinam; as ações decidem o que acontece";
 "Conditions didn't match — this rule's actions were skipped." = "As condições não combinaram, e as ações desta regra foram puladas.";
 "Contents" = "Conteúdo";
+"Convert" = "Converter";
 "Convert image" = "Converter imagem";
 "Copy Path" = "Copiar Caminho";
 "Copy Share Link" = "Copiar Link de Compartilhamento";
@@ -87,6 +95,7 @@
 "Create a rule to automate files in this folder." = "Crie uma regra para automatizar os arquivos desta pasta.";
 "Current folder" = "Pasta atual";
 "Current version" = "Versão atual";
+"Disposal" = "Descarte";
 "DO" = "FAÇA";
 "Date added" = "Data de inclusão";
 "Date created" = "Data de criação";
@@ -130,6 +139,7 @@
 "Export Rules…" = "Exportar Regras…";
 "Export…" = "Exportar…";
 "Extension" = "Extensão";
+"Finder" = "Finder";
 "FTP, SFTP, or WebDAV destination URL" = "URL de destino FTP, SFTP ou WebDAV";
 "File automation" = "Automação de arquivos";
 "File changed" = "Arquivo alterado";
@@ -161,6 +171,8 @@
 "Get an API key…" = "Obter uma chave de API…";
 "GitHub Repository" = "Repositório no GitHub";
 "Go back to the rule as it was before the AI edited it" = "Voltar à regra como estava antes da IA editá-la";
+"Group" = "Grupo";
+"Groups" = "Grupos";
 "Hazel was found on this Mac." = "O Hazel foi encontrado neste Mac.";
 "Hide this message" = "Ocultar esta mensagem";
 "History" = "Histórico";
@@ -186,6 +198,7 @@
 "Keep the original" = "Manter o original";
 "Kind" = "Tipo";
 "Last opened" = "Última abertura";
+"Library" = "Biblioteca";
 "Library:" = "Biblioteca:";
 "Links" = "Links";
 "Load this rule into the editor, where you can check it, test it and save it" = "Carregar esta regra no editor, onde você pode conferir, testar e salvar";
@@ -194,13 +207,10 @@
 "Make PDF searchable" = "Tornar PDF pesquisável";
 "Make alias" = "Criar atalho";
 "Make this folder’s rule independent on save" = "Tornar a regra desta pasta independente ao salvar";
-"Match all conditions" = "Todas as condições";
-"Match all groups" = "Todos os grupos";
-"Match any condition" = "Qualquer condição";
-"Match any group" = "Qualquer grupo";
-"Match no conditions" = "Nenhuma condição";
-"Match no groups" = "Nenhum grupo";
+"Match" = "Corresponder";
 "Matched only" = "Só os que combinaram";
+"Metadata" = "Metadados";
+"Mode" = "Modo";
 "Model ID" = "ID do modelo";
 "Move action earlier" = "Mover ação para cima";
 "Move action later" = "Mover ação para baixo";
@@ -214,7 +224,10 @@
 "Needed by the Import to Library action when importing photos or videos." = "Necessário para a ação Importar para a Biblioteca ao importar fotos ou vídeos.";
 "New Rule" = "Nova Regra";
 "No actions configured for this rule." = "Nenhuma ação configurada para esta regra.";
+"No actions yet — add at least one to make this rule do something." = "Nenhuma ação ainda — adicione pelo menos uma para que a regra faça algo.";
 "No activity yet" = "Nenhuma atividade ainda";
+"No conditions in this group." = "Nenhuma condição neste grupo.";
+"No conditions — this rule matches every file in scope." = "Sem condições — esta regra corresponde a todos os arquivos no alcance.";
 "No folders yet" = "Nenhuma pasta ainda";
 "No items matched — the rule's conditions failed on every scanned file. Samples below show which conditions didn't pass." = "Nenhum item combinou: as condições da regra falharam em todos os arquivos verificados. Os exemplos abaixo mostram quais condições não passaram.";
 "No options for this action." = "Esta ação não tem opções.";
@@ -223,6 +236,7 @@
 "No rules in this link" = "Nenhuma regra neste link";
 "No rules match the filter." = "Nenhuma regra combina com o filtro.";
 "No rules yet" = "Nenhuma regra ainda";
+"None" = "Nenhuma";
 "Not Now" = "Agora Não";
 "Not in a watched folder" = "Fora de uma pasta vigiada";
 "Nothing to improve: the rule already looks good." = "Nada a melhorar: a regra já está boa.";
@@ -240,6 +254,8 @@
 "Open Login Items Settings…" = "Abrir Ajustes de Itens de Início…";
 "Open Settings" = "Abrir Ajustes";
 "Open application" = "Abrir aplicativo";
+"Operator" = "Operador";
+"Option" = "Opção";
 "Optional. Describing the goal gives the AI more context to judge the rule and suggest better ways to get there. Leave it empty and it works the goal out from the rule." = "Opcional. Descrever o objetivo dá à IA mais contexto para avaliar a regra e sugerir caminhos melhores. Se ficar vazio, ela deduz o objetivo a partir da regra.";
 "Options" = "Opções";
 "Order applied." = "Ordem aplicada.";
@@ -270,6 +286,8 @@
 "Regex pattern" = "Padrão regex";
 "Remember reviews" = "Lembrar revisões";
 "Remove" = "Remover";
+"Remove action" = "Remover ação";
+"Remove condition" = "Remover condição";
 "Remove tag" = "Remover etiqueta";
 "Rename" = "Renomear";
 "Request Access" = "Pedir Acesso";
@@ -279,6 +297,8 @@
 "Review with AI will no longer know the goals, replies and decisions of your earlier reviews, and can't be given them back. Your rules aren't changed." = "A Revisão com IA deixará de conhecer os objetivos, respostas e decisões das suas revisões anteriores, e não será possível devolvê-los. Suas regras não mudam.";
 "Review with AI…" = "Revisar com IA…";
 "Rule as JSON" = "Regra em JSON";
+"Rule flow" = "Fluxo da regra";
+"Rule history" = "Histórico da regra";
 "Rule last ran" = "Última execução da regra";
 "Rule name" = "Nome da regra";
 "Rules" = "Regras";
@@ -289,7 +309,6 @@
 "Run Automator workflow" = "Executar fluxo do Automator";
 "Run JavaScript" = "Executar JavaScript";
 "Run Now" = "Executar Agora";
-"Run from top to bottom" = "Rodam de cima para baixo";
 "Run rules on folder contents" = "Executar regras no conteúdo da pasta";
 "Run shell script" = "Executar script de shell";
 "Run shortcut" = "Executar atalho";
@@ -299,6 +318,7 @@
 "Saving will keep this rule and stop sharing its settings." = "Salvar mantém esta regra e para de compartilhar os ajustes dela.";
 "Scanning folder…" = "Verificando a pasta…";
 "Scanning…" = "Verificando…";
+"Schedule" = "Agenda";
 "Scope" = "Alcance";
 "Script" = "Script";
 "Script File" = "Arquivo de Script";
@@ -316,6 +336,7 @@
 "Share Basics & Conditions…" = "Compartilhar Básico e Condições…";
 "Share Link" = "Link de Compartilhamento";
 "Shared rules are imported into a watched folder. Add one with + next to Watched Folders, then open the link again." = "Regras compartilhadas são importadas para uma pasta vigiada. Adicione uma com o + ao lado de Pastas Vigiadas e abra o link de novo.";
+"Sharing" = "Compartilhamento";
 "Shell" = "Shell";
 "Shortcuts (Open URLs), Raycast, Alfred and scripts can control Forel with these links:" = "Atalhos (Abrir URLs), Raycast, Alfred e scripts podem controlar o Forel com estes links:";
 "Show" = "Mostrar";

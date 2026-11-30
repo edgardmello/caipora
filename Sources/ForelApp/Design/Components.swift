@@ -395,7 +395,9 @@ extension ViewHeader where Trailing == EmptyView {
 // MARK: - Inputs
 
 /// Text field in the system's bordered style. A named wrapper so every
-/// field in the app changes together if the style ever needs to.
+/// field in the app changes together if the style ever needs to. The
+/// placeholder stays a placeholder: inside a Form, a TextField would
+/// otherwise show its title as a leading label.
 struct ForelTextField: View {
     let placeholder: String
     @Binding var text: String
@@ -403,6 +405,7 @@ struct ForelTextField: View {
     var body: some View {
         TextField(placeholder, text: $text)
             .textFieldStyle(.roundedBorder)
+            .labelsHidden()
     }
 }
 
