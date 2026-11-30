@@ -93,269 +93,357 @@ struct RuleEditorView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ViewHeader(
-                title: model.rules.contains { $0.id == rule.id } ? "Edit Rule" : "New Rule",
-                subtitle: "Conditions decide which files match; actions decide what happens",
-                systemImage: "slider.horizontal.3"
-            ) {
-                Picker("", selection: advancedBinding) {
-                    Text("Simple").tag(false)
-                    Text("Advanced").tag(true)
+        VStack(spacing: 0) {
+            editorHeader
+            editorForm
+        }
+        .background(WindowActivationBridge())
+        .onDisappear { model.cancelRuleTest() }
+    }
+
+    /// Sheets have no title bar, so the title sits in the content, with the
+    /// Simple / Advanced switch and JSON at its right as a sheet's toolbar.
+    private var editorHeader: some View {
+        HStack(spacing: 12) {
+            Text(model.rules.contains { $0.id == rule.id } ? "Edit Rule" : "New Rule")
+                .font(.title2.weight(.semibold))
+            Spacer()
+            Picker("Mode", selection: advancedBinding) {
+                Text("Simple").tag(false)
+                Text("Advanced").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(usesAdvancedOptions)
+            .help(usesAdvancedOptions
+                  ? localized("This rule uses advanced options (scope, condition groups or sharing), so they stay visible.")
+                  : localized("Simple shows the name, conditions and actions. Advanced adds scope, condition groups, sharing across folders and JSON."))
+            if showsAdvanced {
+                Button {
+                    showingJSON = true
+                } label: {
+                    Label("View as JSON", systemImage: "curlybraces")
                 }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
-                .disabled(usesAdvancedOptions)
-                .help(usesAdvancedOptions
-                      ? localized("This rule uses advanced options (scope, condition groups or sharing), so they stay visible.")
-                      : localized("Simple shows the name, conditions and actions. Advanced adds scope, condition groups, sharing across folders and JSON."))
-                if showsAdvanced {
-                    Button {
-                        showingJSON = true
-                    } label: {
-                        Label("View as JSON", systemImage: "curlybraces")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Show this rule's scope, conditions and actions as JSON, to read or copy")
-                    .sheet(isPresented: $showingJSON) {
-                        RuleJSONSheet(rule: rule) { showingJSON = false }
-                    }
+                .buttonStyle(.bordered)
+                .help("Show this rule's scope, conditions and actions as JSON, to read or copy")
+                .sheet(isPresented: $showingJSON) {
+                    RuleJSONSheet(rule: rule) { showingJSON = false }
                 }
             }
-            if showValidationErrors, !validationMessages.isEmpty {
-                RuleValidationBanner(messages: validationMessages)
-            }
-            if let saveFailure {
-                RuleValidationBanner(messages: [String(localized: "Couldn’t save this rule. \(saveFailure)")])
-            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 6)
+    }
+
+    private var editorForm: some View {
+        ScrollViewReader { proxy in
+        Form {
             if let aiEdit {
-                AIEditNotice(
-                    count: aiEdit.count,
-                    explanation: aiEdit.explanation,
-                    addsRiskyActions: aiEdit.addsRiskyActions,
-                    onUndo: {
-                        rule = aiEdit.previous
-                        hasTestedRule = false
-                        self.aiEdit = nil
-                        finishReview(.undone)
-                    },
-                    onDismiss: { self.aiEdit = nil }
-                )
+                Section {
+                    AIEditNotice(
+                        count: aiEdit.count,
+                        explanation: aiEdit.explanation,
+                        addsRiskyActions: aiEdit.addsRiskyActions,
+                        onUndo: {
+                            rule = aiEdit.previous
+                            hasTestedRule = false
+                            self.aiEdit = nil
+                            finishReview(.undone)
+                        },
+                        onDismiss: { self.aiEdit = nil }
+                    )
+                }
             }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    SectionLabel(title: "Basics")
-                    ForelCard {
-                        VStack(alignment: .leading, spacing: 14) {
-                            ForelTextField(placeholder: "Rule name", text: $rule.name)
-                            if showsAdvanced {
-                                ScopeEditor(depth: $rule.recursionDepth)
-                                if model.folders.contains(where: { $0.id != rule.folderId }) {
-                                    folderSharing
-                                }
-                            }
-
-                            if rule.conditionGroups.count < 2 {
-                                // Classic single-group picker: reads/writes the
-                                // first group's mode, with `.none` kept at the
-                                // rule level — identical to the pre-groups UI.
-                                Picker("", selection: singleGroupMatch) {
-                                    Text("Match all conditions").tag(ConditionMatch.all)
-                                    Text("Match any condition").tag(ConditionMatch.any)
-                                    Text("Match no conditions").tag(ConditionMatch.none)
-                                }
-                                .labelsHidden()
-                                .pickerStyle(.segmented)
-                            }
-                        }
-                        .padding(18)
-                    }
-
-                    HStack {
-                        SectionLabel(title: "Conditions")
-                        Spacer()
-                        Button {
-                            appendCondition(to: rule.conditionGroups.count - 1)
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .buttonStyle(.bordered)
-                        .help("Add condition")
-                        if showsAdvanced {
-                            Button {
-                                addGroup()
-                            } label: {
-                                Image(systemName: "rectangle.stack.badge.plus")
-                            }
-                            .buttonStyle(.bordered)
-                            .help("Add a condition group — combine it with the others using all / any")
-                        }
-                    }
-                    if rule.conditionGroups.count > 1 {
-                        Picker("", selection: $rule.conditionMatch) {
-                            Text("Match all groups").tag(ConditionMatch.all)
-                            Text("Match any group").tag(ConditionMatch.any)
-                            Text("Match no groups").tag(ConditionMatch.none)
+            Section("Basics") {
+                TextField("Name", text: $rule.name, prompt: Text("Rule name"))
+                if rule.conditionGroups.count < 2 {
+                    // Classic single-group picker: reads/writes the
+                    // first group's mode, with `.none` kept at the
+                    // rule level — identical to the pre-groups UI.
+                    LabeledContent("Match") {
+                        Picker("Match", selection: singleGroupMatch) {
+                            Text("All").tag(ConditionMatch.all)
+                            Text("Any").tag(ConditionMatch.any)
+                            Text("None").tag(ConditionMatch.none)
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
+                        .fixedSize()
                     }
-                    ForelCard {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if rule.conditions.isEmpty {
-                                placeholder("No conditions — this rule matches every file in scope.")
-                            }
-                            ForEach($rule.conditionGroups, id: \.id) { $group in
-                                ConditionGroupCard(
-                                    group: $group,
-                                    showsModePicker: rule.conditionGroups.count > 1,
-                                    showsDelete: rule.conditionGroups.count > 1,
-                                    onAddCondition: { appendCondition(to: indexOfGroup(group.id)) },
-                                    onDeleteGroup: { rule.conditionGroups.removeAll { $0.id == group.id } }
-                                )
-                            }
-                        }
-                        .padding(18)
-                    }
-
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            SectionLabel(title: "Actions")
-                            Text("Run from top to bottom")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.secondary)
-                        }
-                        Spacer()
-                        Button {
-                            rule.actions.append(Action(ruleId: rule.id, kind: .moveToFolder, params: .object(["destination": .string("")]), position: Int64(rule.actions.count)))
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                    ForelCard {
-                        VStack(alignment: .leading, spacing: 0) {
-                            if rule.actions.isEmpty {
-                                placeholder("No actions yet — add at least one to make this rule do something.")
-                            }
-                            ForEach(Array(rule.actions.enumerated()), id: \.element.id) { index, action in
-                                actionDropTarget(index)
-                                ActionRow(
-                                    action: Binding(
-                                        get: { rule.actions[index] },
-                                        set: { rule.actions[index] = $0 }
-                                    ),
-                                    order: index + 1,
-                                    canMoveUp: index > 0,
-                                    canMoveDown: index < rule.actions.count - 1,
-                                    onMoveUp: { moveAction(at: index, by: -1) },
-                                    onMoveDown: { moveAction(at: index, by: 1) },
-                                    dragProvider: {
-                                        draggedActionId = action.id
-                                        watchForDragEnd(of: action.id)
-                                        let provider = NSItemProvider()
-                                        provider.registerDataRepresentation(forTypeIdentifier: UTType.forelActionID.identifier, visibility: .ownProcess) { completion in
-                                            completion(Data(action.id.utf8), nil)
-                                            return nil
-                                        }
-                                        return provider
-                                    }
-                                ) {
-                                    rule.actions.removeAll { $0.id == action.id }
-                                    rule.actions.normalizeActionPositions()
-                                }
-                                .opacity(draggedActionId == action.id ? 0.55 : 1)
-                                .onDrop(
-                                    of: [.forelActionID],
-                                    delegate: ActionInsertionDropDelegate(
-                                        insertionIndex: rule.actions.dropInsertionIndex(onRowAt: index, dragging: draggedActionId),
-                                        draggedActionId: $draggedActionId,
-                                        activeInsertionIndex: $actionInsertionIndex,
-                                        move: moveAction(id:toInsertionIndex:)
-                                    )
-                                )
-                            }
-                            if !rule.actions.isEmpty { actionDropTarget(rule.actions.count) }
-                        }
-                        .padding(18)
-                        .animation(.easeInOut(duration: 0.12), value: actionInsertionIndex)
+                }
+                if showsAdvanced {
+                    ScopeEditor(depth: $rule.recursionDepth)
+                    if model.folders.contains(where: { $0.id != rule.folderId }) {
+                        folderSharing
                     }
                 }
             }
-            .scrollIndicators(.never)
+
+            if rule.conditionGroups.count > 1 {
+                // Several groups: how they combine, then a section per group
+                // with the group's own all / any switch in its header.
+                Section("Conditions") {
+                    LabeledContent("Groups") {
+                        Picker("Groups", selection: $rule.conditionMatch) {
+                            Text("All").tag(ConditionMatch.all)
+                            Text("Any").tag(ConditionMatch.any)
+                            Text("None").tag(ConditionMatch.none)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                    }
+                }
+                ForEach($rule.conditionGroups, id: \.id) { $group in
+                    Section {
+                        if group.conditions.isEmpty {
+                            Text("No conditions in this group.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ConditionGroupRows(group: $group)
+                        }
+                        addRow(title: "Add condition", help: "Add condition") {
+                            appendCondition(to: indexOfGroup(group.id))
+                        }
+                    } header: {
+                        HStack {
+                            Picker("Group", selection: $group.match) {
+                                Text("All").tag(ConditionMatch.all)
+                                Text("Any").tag(ConditionMatch.any)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .fixedSize()
+                            Spacer()
+                            Button(role: .destructive) {
+                                rule.conditionGroups.removeAll { $0.id == group.id }
+                            } label: {
+                                Image(systemName: "xmark.bin")
+                            }
+                            .buttonStyle(.bordered)
+                            .help("Delete this condition group")
+                        }
+                    }
+                }
+                Section {
+                    addRow(
+                        systemImage: "rectangle.stack.badge.plus",
+                        title: "Add group",
+                        help: "Add a condition group — combine it with the others using all / any",
+                        action: addGroup
+                    )
+                }
+            } else {
+                Section("Conditions") {
+                    if rule.conditions.isEmpty {
+                        Text("No conditions — this rule matches every file in scope.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach($rule.conditionGroups, id: \.id) { $group in
+                        if !group.conditions.isEmpty {
+                            ConditionGroupRows(group: $group)
+                        }
+                    }
+                    addRow(title: "Add condition", help: "Add condition") {
+                        appendCondition(to: rule.conditionGroups.count - 1)
+                    }
+                    if showsAdvanced {
+                        addRow(
+                            systemImage: "rectangle.stack.badge.plus",
+                            title: "Add group",
+                            help: "Add a condition group — combine it with the others using all / any",
+                            action: addGroup
+                        )
+                    }
+                }
+            }
+
+            Section {
+                if rule.actions.isEmpty {
+                    Text("No actions yet — add at least one to make this rule do something.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                // The actions and their drop targets share one form row: as
+                // separate rows, each 8pt drop target would get the form's
+                // row padding and divider and read as an empty row.
+                if !rule.actions.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rule.actions.enumerated()), id: \.element.id) { index, action in
+                    actionDropTarget(index)
+                    ActionRow(
+                        action: Binding(
+                            get: { rule.actions[index] },
+                            set: { rule.actions[index] = $0 }
+                        ),
+                        order: index + 1,
+                        canMoveUp: index > 0,
+                        canMoveDown: index < rule.actions.count - 1,
+                        onMoveUp: { moveAction(at: index, by: -1) },
+                        onMoveDown: { moveAction(at: index, by: 1) },
+                        dragProvider: {
+                            draggedActionId = action.id
+                            watchForDragEnd(of: action.id)
+                            let provider = NSItemProvider()
+                            provider.registerDataRepresentation(forTypeIdentifier: UTType.forelActionID.identifier, visibility: .ownProcess) { completion in
+                                completion(Data(action.id.utf8), nil)
+                                return nil
+                            }
+                            return provider
+                        }
+                    ) {
+                        rule.actions.removeAll { $0.id == action.id }
+                        rule.actions.normalizeActionPositions()
+                    }
+                    .opacity(draggedActionId == action.id ? 0.55 : 1)
+                    .onDrop(
+                        of: [.forelActionID],
+                        delegate: ActionInsertionDropDelegate(
+                            insertionIndex: rule.actions.dropInsertionIndex(onRowAt: index, dragging: draggedActionId),
+                            draggedActionId: $draggedActionId,
+                            activeInsertionIndex: $actionInsertionIndex,
+                            move: moveAction(id:toInsertionIndex:)
+                        )
+                    )
+                    if index < rule.actions.count - 1 { Divider() }
+                }
+                actionDropTarget(rule.actions.count)
+                    }
+                }
+                addRow(title: "Add action", help: "Add action") {
+                    rule.actions.append(Action(ruleId: rule.id, kind: .moveToFolder, params: .object(["destination": .string("")]), position: Int64(rule.actions.count)))
+                }
+            } header: {
+                Text("Actions")
+            } footer: {
+                Text("Actions run from top to bottom.")
+            }
 
             if hasTestedRule {
-                RuleTestPanel(result: model.ruleTestResult, isTesting: model.isTestingRule)
+                Section("Test") {
+                    RuleTestPanel(result: model.ruleTestResult, isTesting: model.isTestingRule)
+                        .id(testPanelID)
+                }
             }
-
-            Divider().overlay(ForelTheme.divider)
-
-            HStack {
-                Toggle(isOn: $rule.enabled) {
-                    Text(localized(rule.enabled ? "Enabled" : "Disabled"))
+        }
+        .formStyle(.grouped)
+        .onChange(of: hasTestedRule) { _, tested in
+            // The results land below the fold on a long rule; bring them into view.
+            if tested { proxy.scrollTo(testPanelID, anchor: .bottom) }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 8) {
+                if showValidationErrors, !validationMessages.isEmpty {
+                    RuleValidationBanner(messages: validationMessages)
                 }
+                if let saveFailure {
+                    RuleValidationBanner(messages: [String(localized: "Couldn’t save this rule. \(saveFailure)")])
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Divider()
+                HStack {
+                    Toggle(isOn: $rule.enabled) {
+                        Text(localized(rule.enabled ? "Enabled" : "Disabled"))
+                    }
                     .toggleStyle(.switch)
-                    .tint(ForelTheme.accent)
-                    .font(.callout)
-                    .foregroundStyle(Color.primary)
-                Spacer()
-                ReviewRuleButton(rule: rule) { edit, count, reviewId in
-                    // A new review replaces one whose rule was never saved.
-                    finishReview(.discarded)
-                    aiEdit = AIEditState(previous: rule, edit: edit, count: count, reviewId: reviewId)
-                    aiReviewId = reviewId
-                    rule = edit.rule
-                    hasTestedRule = false
-                    showValidationErrors = false
-                }
-                .disabled(model.isTestingRule)
-                Button("Test", action: runDryRun)
-                    .buttonStyle(.bordered)
-                    .disabled(model.isTestingRule || rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button("Cancel") {
-                    finishReview(.discarded)
-                    onClose()
-                }
-                .buttonStyle(.bordered)
-                Button("Save") {
-                    if hasValidationErrors {
-                        revealValidationErrors()
-                    } else {
+                    Spacer()
+                    ReviewRuleButton(rule: rule) { edit, count, reviewId in
+                        // A new review replaces one whose rule was never saved.
+                        finishReview(.discarded)
+                        aiEdit = AIEditState(previous: rule, edit: edit, count: count, reviewId: reviewId)
+                        aiReviewId = reviewId
+                        rule = edit.rule
+                        hasTestedRule = false
                         showValidationErrors = false
-                        errorDismissTask?.cancel()
-                        let destinations = unlinkFromFolders ? [] : newSharedFolderIds
-                        do {
-                            try onSave(rule, destinations, unlinkFromFolders)
-                            finishReview(.saved, savedRule: rule)
-                            onClose()
-                        } catch {
-                            saveFailure = "\(error)"
+                    }
+                    .disabled(model.isTestingRule)
+                    Button("Test", action: runDryRun)
+                        .buttonStyle(.bordered)
+                        .disabled(model.isTestingRule || rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Cancel") {
+                        finishReview(.discarded)
+                        onClose()
+                    }
+                    .buttonStyle(.bordered)
+                    .keyboardShortcut(.cancelAction)
+                    Button("Save") {
+                        if hasValidationErrors {
+                            revealValidationErrors()
+                        } else {
+                            showValidationErrors = false
+                            errorDismissTask?.cancel()
+                            let destinations = unlinkFromFolders ? [] : newSharedFolderIds
+                            do {
+                                try onSave(rule, destinations, unlinkFromFolders)
+                                finishReview(.saved, savedRule: rule)
+                                onClose()
+                            } catch {
+                                saveFailure = "\(error)"
+                            }
                         }
                     }
-                }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(rule.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
             }
+            .background(.bar)
         }
-        .padding(22)
-        .frame(width: 880, height: preferredHeight)
-        .background(ForelTheme.background)
-        .background(WindowActivationBridge())
-        .onDisappear { model.cancelRuleTest() }
+        // Resizable: opens at the ideal size and grows or shrinks with the
+        // content, like a document-based sheet.
+        .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity, minHeight: 560, idealHeight: preferredHeight, maxHeight: .infinity)
+        }
+    }
+
+    private let testPanelID = "rule-test-panel"
+
+    /// The "+" row that ends the Conditions and Actions sections: the
+    /// name of what it adds, and the button, at the trailing edge like the
+    /// Finder rule editors' + and −.
+    private func addRow(
+        systemImage: String = "plus",
+        title: String,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        HStack {
+            Text(localized(title))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button(action: action) {
+                Image(systemName: systemImage)
+            }
+            .buttonStyle(.bordered)
+            .help(help)
+            .accessibilityLabel(localized(title))
+        }
     }
 
     private var folderSharing: some View {
         let sharedCount = linkedFolderIds.count + newSharedFolderIds.count
         return VStack(alignment: .leading, spacing: 6) {
-            Button {
-                showingFolderSharing = true
-            } label: {
-                Label("Share Basics & Conditions…", systemImage: "folder.badge.plus")
-            }
-            .popover(isPresented: $showingFolderSharing, arrowEdge: .bottom) {
+            HStack {
+                Text("Sharing")
+                Spacer()
+                Button {
+                    showingFolderSharing = true
+                } label: {
+                    Label("Share Basics & Conditions…", systemImage: "folder.badge.plus")
+                }
+                .popover(isPresented: $showingFolderSharing, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Share Basics & Conditions").font(.headline)
                     Text("Each folder has its own actions and enabled setting. New linked rules start disabled with no actions.")
@@ -396,11 +484,14 @@ struct RuleEditorView: View {
                 .padding(16)
                 .frame(width: 385)
             }
+            }
             if unlinkFromFolders {
                 Text("Saving will keep this rule and stop sharing its settings.")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
             } else if sharedCount > 0 {
                 Text("Saving applies Basics and Conditions to \(sharedCount) other \(sharedCount == 1 ? "folder" : "folders").")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
             }
         }
@@ -563,13 +654,6 @@ struct RuleEditorView: View {
         rule.conditionGroups.firstIndex(where: { $0.id == id }) ?? 0
     }
 
-    private func placeholder(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(Color.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
 }
 
 private struct RuleValidationBanner: View {
@@ -644,48 +728,38 @@ private struct ScopeEditor: View {
         )
     }
 
+    @ViewBuilder
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 16) {
-                Text("Scope").font(.callout).foregroundStyle(Color.secondary)
-                Spacer()
-                Picker("", selection: modeBinding) {
-                    Text("Current folder").tag(0)
-                    Text("Subfolders").tag(1)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 260)
+        LabeledContent("Scope") {
+            Picker("Scope", selection: modeBinding) {
+                Text("Current folder").tag(0)
+                Text("Subfolders").tag(1)
             }
-
-            if depth != 0 {
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
+        if depth != 0 {
+            LabeledContent("Depth") {
                 HStack(spacing: 10) {
-                    Text("Depth").font(.callout).foregroundStyle(Color.secondary)
                     ForelTextField(placeholder: "1", text: depthTextBinding)
                         .frame(width: 72)
                         .disabled(depth == nil)
                     Toggle("All levels", isOn: allLevelsBinding)
                         .toggleStyle(.checkbox)
-                        .font(.callout)
-                        .foregroundStyle(Color.primary)
                     Text(scopeSummary)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondary)
-                    Spacer()
+                        .foregroundStyle(.secondary)
                 }
-
-                if depth == nil {
-                    HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.orange)
-                        Text("All levels can slow execution in folders with many files. Use with caution.")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.leading, 52)
+            }
+            if depth == nil {
+                Label {
+                    Text("All levels can slow execution in folders with many files. Use with caution.")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
                 }
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -713,61 +787,20 @@ private struct ScopeEditor: View {
     }
 }
 
-private struct ConditionGroupCard: View {
+/// The conditions of one group as form rows. With a single group they sit
+/// directly in the Conditions section; with several, the body gives each
+/// group its own section and puts the all / any switch in its header.
+private struct ConditionGroupRows: View {
     @Binding var group: ConditionGroup
-    let showsModePicker: Bool
-    let showsDelete: Bool
-    let onAddCondition: () -> Void
-    let onDeleteGroup: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if showsModePicker || showsDelete {
-                HStack {
-                    if showsModePicker {
-                        Picker("", selection: $group.match) {
-                            Text("All").tag(ConditionMatch.all)
-                            Text("Any").tag(ConditionMatch.any)
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 130)
-                    }
-                    Spacer()
-                    if showsDelete {
-                        Button(role: .destructive, action: onDeleteGroup) {
-                            Image(systemName: "xmark.bin")
-                        }
-                        .buttonStyle(.bordered)
-                        .help("Delete this condition group")
-                    }
-                }
-            }
             ForEach($group.conditions, id: \.id) { $condition in
                 ConditionRow(condition: $condition) {
                     group.conditions.removeAll { $0.id == condition.id }
                 }
             }
-            Button(action: onAddCondition) {
-                Label("Add condition", systemImage: "plus")
-                    .font(.subheadline)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.secondary)
         }
-        .padding(showsModePicker || showsDelete ? 12 : 0)
-        .background(
-            Group {
-                if showsModePicker || showsDelete {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(ForelTheme.surface.opacity(0.5))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(ForelTheme.surfaceBorder)
-                        )
-                }
-            }
-        )
     }
 }
 
@@ -776,31 +809,33 @@ private struct ConditionRow: View {
     let onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 12) {
+        // One condition reads left to right, like a Finder search rule:
+        // the attribute, the operator, the value — and a way to drop it.
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
                 ConditionKindMenu(selection: kindBinding)
-                .frame(minWidth: 140, alignment: .leading)
+                    .frame(minWidth: 150, alignment: .leading)
 
                 ConditionOperatorMenu(selection: operatorBinding, operators: condition.kind.validOperators)
-                .frame(minWidth: 140, alignment: .leading)
+                    .frame(minWidth: 130, alignment: .leading)
 
                 conditionValue
                     .frame(minWidth: 200, alignment: .leading)
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 22)
                     .layoutPriority(1)
 
-                Button(role: .destructive, action: onDelete) {
+                Button(action: onDelete) {
                     Image(systemName: "minus")
                 }
-                .buttonStyle(.bordered).tint(.red)
-                .frame(width: 28)
+                .buttonStyle(.bordered)
+                .help("Remove condition")
+                .accessibilityLabel("Remove condition")
             }
 
             if let helpText = rowHelpText {
                 Text(helpText)
                     .font(.caption)
-                    .foregroundStyle(Color.secondary)
-                    .padding(.leading, 2)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -926,37 +961,24 @@ private struct ConditionKindMenu: View {
     @Binding var selection: ConditionKind
 
     var body: some View {
-        RuleSelectMenu(title: selection.label) {
+        Picker("Attribute", selection: $selection) {
             ForEach(Array(RuleSchema.conditionKindGroups.enumerated()), id: \.offset) { _, group in
                 if let title = group.title {
-                    Section(title) {
+                    Section(localized(title)) {
                         ForEach(group.kinds, id: \.self) { kind in
-                            Button {
-                                selection = kind
-                            } label: {
-                                HStack {
-                                    Image(systemName: kind.iconSystemName)
-                                        .frame(width: 16)
-                                    Text(localized(kind.label))
-                                }
-                            }
+                            Text(localized(kind.label)).tag(kind)
                         }
                     }
                 } else {
                     ForEach(group.kinds, id: \.self) { kind in
-                        Button {
-                            selection = kind
-                        } label: {
-                            HStack {
-                                Image(systemName: kind.iconSystemName)
-                                    .frame(width: 16)
-                                Text(localized(kind.label))
-                            }
-                        }
+                        Text(localized(kind.label)).tag(kind)
                     }
                 }
             }
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
     }
 }
 
@@ -965,11 +987,14 @@ private struct ConditionOperatorMenu: View {
     let operators: [Operator]
 
     var body: some View {
-        RuleSelectMenu(title: selection.label) {
+        Picker("Operator", selection: $selection) {
             ForEach(operators, id: \.self) { op in
-                Button(localized(op.label)) { selection = op }
+                Text(localized(op.label)).tag(op)
             }
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
     }
 }
 
@@ -977,37 +1002,24 @@ private struct ActionKindMenu: View {
     @Binding var selection: ActionKind
 
     var body: some View {
-        RuleSelectMenu(title: selection.label) {
+        Picker("Action", selection: $selection) {
             ForEach(Array(RuleSchema.actionKindGroups.enumerated()), id: \.offset) { _, group in
                 if let title = group.title {
-                    Section(title) {
+                    Section(localized(title)) {
                         ForEach(group.kinds, id: \.self) { kind in
-                            Button {
-                                selection = kind
-                            } label: {
-                                HStack {
-                                    Image(systemName: kind.iconSystemName)
-                                        .frame(width: 16)
-                                    Text(localized(kind.label))
-                                }
-                            }
+                            Text(localized(kind.label)).tag(kind)
                         }
                     }
                 } else {
                     ForEach(group.kinds, id: \.self) { kind in
-                        Button {
-                            selection = kind
-                        } label: {
-                            HStack {
-                                Image(systemName: kind.iconSystemName)
-                                    .frame(width: 16)
-                                Text(localized(kind.label))
-                            }
-                        }
+                        Text(localized(kind.label)).tag(kind)
                     }
                 }
             }
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
     }
 }
 
@@ -1023,40 +1035,14 @@ private struct StringSelectMenu: View {
     }
 
     var body: some View {
-        RuleSelectMenu(title: label(selection)) {
+        Picker("Option", selection: $selection) {
             ForEach(options, id: \.self) { option in
-                Button(label(option)) { selection = option }
+                Text(label(option)).tag(option)
             }
         }
-    }
-}
-
-private struct RuleSelectMenu<Content: View>: View {
-    let title: String
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Menu {
-            content
-        } label: {
-            HStack(spacing: 6) {
-                Text(localized(title))
-                    .font(.callout)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.secondary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ForelTheme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
-        }
-        .buttonStyle(.plain)
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
     }
 }
 
@@ -1454,7 +1440,9 @@ private struct ActionRow: View {
     @State private var showingOptions = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        // Number and reorder controls, then the action itself: what it does,
+        // on what, and the few options it may have.
+        HStack(alignment: .center, spacing: 10) {
             VStack(spacing: 2) {
                 Text("\(order)")
                     .font(.subheadline.weight(.bold))
@@ -1468,32 +1456,35 @@ private struct ActionRow: View {
                     .buttonStyle(.plain)
                     .disabled(!canMoveUp)
                     .help("Move action earlier")
+                    .accessibilityLabel("Move action earlier")
                     Button(action: onMoveDown) {
                         chevronLabel("chevron.down")
                     }
                     .buttonStyle(.plain)
                     .disabled(!canMoveDown)
                     .help("Move action later")
+                    .accessibilityLabel("Move action later")
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(.secondary)
             }
             .frame(width: 40)
 
             Image(systemName: "line.3.horizontal")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.secondary.opacity(0.75))
+                .foregroundStyle(.secondary)
                 .frame(width: 16)
                 .contentShape(Rectangle())
                 .onDrag(dragProvider)
                 .help("Drag to reorder")
+                .accessibilityLabel("Drag to reorder")
 
             ActionKindMenu(selection: kindBinding)
-            .frame(minWidth: 160, alignment: .leading)
+                .frame(minWidth: 160, alignment: .leading)
 
             actionParams
                 .frame(minWidth: 200, alignment: .leading)
-                .frame(minHeight: 32)
+                .frame(minHeight: 22)
                 .layoutPriority(1)
 
             if action.kind.hasOptions {
@@ -1504,6 +1495,7 @@ private struct ActionRow: View {
                 }
                 .buttonStyle(.bordered)
                 .help("Action options")
+                .accessibilityLabel("Action options")
                 .frame(width: 28)
                 .popover(isPresented: $showingOptions, arrowEdge: .bottom) {
                     ActionOptionsView(action: $action)
@@ -1514,15 +1506,14 @@ private struct ActionRow: View {
                 Spacer().frame(width: 28)
             }
 
-            Button(role: .destructive, action: onDelete) {
+            Button(action: onDelete) {
                 Image(systemName: "minus")
             }
-            .buttonStyle(.bordered).tint(.red)
+            .buttonStyle(.bordered)
+            .help("Remove action")
+            .accessibilityLabel("Remove action")
             .frame(width: 28)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ForelTheme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ForelTheme.surfaceBorder))
     }
 
     @ViewBuilder private var actionParams: some View {
