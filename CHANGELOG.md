@@ -12,6 +12,11 @@ All notable changes to Forel are documented here. Format loosely follows
 - Forel's interface now uses the macOS fonts and colours throughout, so it follows the system appearance, accent colour and Increase Contrast setting. The accent colour setting defaults to System; the eight presets remain available.
 - The main window now has a native macOS sidebar and toolbar. Activity and the watched folders live in the sidebar — drag to reorder, right-click to turn watching on or off, show in Finder or remove, and Add Folder… sits at the end of the list — while a folder's actions (New Rule, Run Now, Dry Run, Organize, Import/Export) and the rule filter are in the window toolbar. The window title shows the selected folder, Forel reopens on the folder you last selected, and View ▸ Show Sidebar (⌃⌘S) hides the sidebar.
 - New Rule has a keyboard shortcut (⌘N), and a folder whose watching is turned off is dimmed in the sidebar and says so above its rules, with a button to turn it back on.
+- A folder's rules are now a native macOS table in execution order — On, #, Name, If, Then, Runs — with an inspector on the right (toolbar button or ⌥⌘I) showing the selected rule's conditions, actions, scope and recent results. Double-click a rule, press Return or ⌘O to edit it; select several with ⌘ or ⇧ to enable, disable, duplicate or delete them together from the Actions menu or by right-clicking; Move Up and Move Down (⌃⌘↑ / ⌃⌘↓) change the execution order. The rule cards, the list/table switch and Select mode are gone.
+
+### Fixed
+
+- The rule editor is titled “New Rule” when creating a rule and “Edit Rule” only when editing an existing one.
 
 ## [1.4.0] - 2026-11-28
 

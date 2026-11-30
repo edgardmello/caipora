@@ -18,7 +18,6 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 import ForelCore
-
 struct RuleListView: View {
     @EnvironmentObject var model: AppModel
     @State private var editingRule: Rule?
@@ -28,18 +27,8 @@ struct RuleListView: View {
     @State private var reviewingRule: Rule?
     @State private var organizingSheet: RuleOrganizingSheet?
     @State private var searchText = ""
-    @State private var isSelecting = false
-    @State private var selectedRuleIds: Set<String> = []
-    @State private var isConfirmingBulkDelete = false
-    @AppStorage("ruleViewMode") private var viewModeRaw = RuleViewMode.list.rawValue
-    @AppStorage("ruleTableShowsInspector") private var showsInspector = true
-    @State private var tableSelection: Set<String> = []
-
-    enum RuleViewMode: String {
-        case list, table
-    }
-
-    private var viewMode: RuleViewMode { RuleViewMode(rawValue: viewModeRaw) ?? .list }
+    @State private var isConfirmingDelete = false
+    @AppStorage("ruleShowsInspector") private var showsInspector = true
 
     private var selectedFolder: WatchedFolder? {
         model.folders.first { $0.id == model.selectedFolderId }
@@ -72,9 +61,18 @@ struct RuleListView: View {
         Dictionary(model.rules.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { a, _ in a })
     }
 
+    private var hasNotices: Bool {
+        model.paused || selectedFolder?.enabled == false || model.runNowMessageForSelectedFolder != nil
+    }
+
     var body: some View {
         GeometryReader { proxy in
             content
+                .inspector(isPresented: $showsInspector) {
+                    RuleInspector(rules: model.rules) { rule in
+                        editingRule = rule
+                    }
+                }
                 .sheet(item: $editingRule, onDismiss: { editingAIEdit = nil }) { rule in
                     RuleEditorView(
                         rule: rule,
@@ -108,7 +106,7 @@ struct RuleListView: View {
                 .sheet(item: $model.previewResult) { result in
                     PreviewSheet(result: result, disabledRuleCount: model.rules.filter { !$0.enabled }.count) { model.previewResult = nil }
                 }
-                .onChange(of: model.requestedOrganizingSheet) { requested in
+                .onChange(of: model.requestedOrganizingSheet) { _, requested in
                     guard let requested else { return }
                     model.requestedOrganizingSheet = nil
                     if organizingSheet == nil { organizingSheet = requested } else { switchSheet(to: requested) }
@@ -158,352 +156,103 @@ struct RuleListView: View {
                         organizeMenu
                         importExportMenu
                         issuesButton
+                        selectionMenu
+                        deleteButton
+                        inspectorToggle
                     }
                 }
                 .searchable(
                     text: $searchText,
                     placement: .toolbar,
-                    prompt: "Filter by name, condition or action"
+                    prompt: "Filter rules"
                 )
+                .onReceive(model.$pendingNewRule) { rule in
+                    guard let rule else { return }
+                    model.pendingNewRule = nil
+                    editingRule = rule
+                }
+                .onReceive(model.$pendingEditRule) { rule in
+                    guard let rule else { return }
+                    model.pendingEditRule = nil
+                    editingRule = rule
+                }
+                .onReceive(model.$revealedRuleId) { ruleId in
+                    guard let ruleId else { return }
+                    model.revealedRuleId = nil
+                    reveal(ruleId)
+                }
+                .animation(.easeInOut(duration: 0.25), value: model.runNowMessageForSelectedFolder)
+                .confirmationDialog(
+                    "Delete \(model.selectedRuleIds.count) rule\(model.selectedRuleIds.count == 1 ? "" : "s")?",
+                    isPresented: $isConfirmingDelete,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete \(model.selectedRuleIds.count) Rule\(model.selectedRuleIds.count == 1 ? "" : "s")", role: .destructive) {
+                        model.deleteRules(model.selectedRules)
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("The rules are removed from this folder. Their past activity stays in Activity.")
+                }
         }
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if model.paused, model.selectedFolderId != nil {
-                pausedBanner
-            }
-            if let folder = selectedFolder, !folder.enabled {
-                folderOffBanner(folder)
-            }
-            if model.selectedFolderId != nil {
-                rulesToolbar
-            }
-
-            if let runNowMessage = model.runNowMessageForSelectedFolder {
-                runNowBanner(runNowMessage)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+        VStack(spacing: 0) {
+            if model.selectedFolderId != nil, hasNotices {
+                VStack(alignment: .leading, spacing: 10) {
+                    if model.paused {
+                        pausedBanner
+                    }
+                    if let folder = selectedFolder, !folder.enabled {
+                        folderOffBanner(folder)
+                    }
+                    if let runNowMessage = model.runNowMessageForSelectedFolder {
+                        runNowBanner(runNowMessage)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
 
             if model.rules.isEmpty {
-                VStack {
-                    Spacer(minLength: 0)
-                    emptyState
-                    Spacer(minLength: 0)
-                }
+                emptyState
             } else if visibleRules.isEmpty {
-                Text("No rules match the filter.")
-                    .font(.callout)
-                    .foregroundStyle(Color.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-            } else if viewMode == .table {
+                ContentUnavailableView.search(text: searchText)
+            } else {
                 RuleTableView(
                     rules: visibleRules,
                     orderById: orderById,
                     matchHints: matchHints,
-                    selection: $tableSelection,
-                    showsInspector: $showsInspector,
+                    otherFolders: otherFolders,
                     onEdit: { editingRule = $0 },
                     onReview: { reviewingRule = $0 },
                     onDelete: { targets in
-                        selectedRuleIds = Set(targets.map(\.id))
-                        isConfirmingBulkDelete = true
+                        model.selectedRuleIds = Set(targets.map(\.id))
+                        isConfirmingDelete = true
                     }
                 )
-            } else {
-                rulesList
             }
         }
-        .onReceive(model.$pendingNewRule) { rule in
-            guard let rule else { return }
-            model.pendingNewRule = nil
-            editingRule = rule
-        }
-        .onReceive(model.$revealedRuleId) { ruleId in
-            guard let ruleId else { return }
-            model.revealedRuleId = nil
-            reveal(ruleId)
-        }
-        .onChange(of: model.selectedFolderId) { _ in
-            tableSelection.removeAll()
-        }
-        .onChange(of: viewModeRaw) { _ in
-            exitSelection()
-        }
-        .animation(.easeInOut(duration: 0.25), value: model.runNowMessageForSelectedFolder)
-        .confirmationDialog(
-            "Delete \(selectedRuleIds.count) rule\(selectedRuleIds.count == 1 ? "" : "s")?",
-            isPresented: $isConfirmingBulkDelete,
-            titleVisibility: .visible
-        ) {
-            Button("Delete \(selectedRuleIds.count) Rule\(selectedRuleIds.count == 1 ? "" : "s")", role: .destructive) {
-                let doomed = model.rules.filter { selectedRuleIds.contains($0.id) }
-                model.deleteRules(doomed)
-                tableSelection.subtract(selectedRuleIds)
-                exitSelection()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The rules are removed from this folder. Their past activity stays in Activity.")
-        }
-        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .frame(minWidth: 460)
         .background(ForelTheme.background)
     }
 
-    /// The rule to scroll to in the list once it's on screen.
-    @State private var scrollTarget: String?
-
-    private var rulesList: some View {
-        ScrollViewReader { proxy in
-            List {
-                let hints = matchHints
-                ForEach(Array(visibleRules.enumerated()), id: \.element.id) { index, rule in
-                    ruleRow(rule, fallbackOrder: index + 1, matchHint: hints[rule.id])
-                        .id(rule.id)
-                }
-                .onMove(perform: moveRules)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.never)
-            .onChange(of: scrollTarget) { target in
-                guard let target else { return }
-                withAnimation { proxy.scrollTo(target, anchor: .top) }
-                scrollTarget = nil
-            }
-        }
-    }
-
     /// Brings a rule picked in the rule palette into view: selected in the
-    /// table, expanded and scrolled to in the list.
+    /// table, with the inspector open on it.
     private func reveal(_ ruleId: String) {
-        guard let rule = model.rules.first(where: { $0.id == ruleId }) else { return }
+        guard model.rules.contains(where: { $0.id == ruleId }) else { return }
         if !visibleRules.contains(where: { $0.id == ruleId }) {
             searchText = ""
         }
-        switch viewMode {
-        case .table:
-            tableSelection = [ruleId]
-            showsInspector = true
-        case .list:
-            if !model.isRuleExpanded(rule) {
-                model.toggleRuleExpanded(rule)
-            }
-            DispatchQueue.main.async { scrollTarget = ruleId }
-        }
-    }
-
-    private func ruleRow(_ rule: Rule, fallbackOrder: Int, matchHint: String?) -> some View {
-        RuleCard(
-            rule: rule,
-            order: orderById[rule.id] ?? fallbackOrder,
-            matchHint: matchHint,
-            isExpanded: model.isRuleExpanded(rule),
-            isSelecting: isSelecting,
-            isSelected: selectedRuleIds.contains(rule.id),
-            onToggleExpanded: { model.toggleRuleExpanded(rule) },
-            onToggleSelected: { toggleSelected(rule) },
-            onEdit: { editingRule = rule }
-        )
-            .contextMenu { ruleContextMenu(rule) }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        model.selectedRuleIds = [ruleId]
+        showsInspector = true
     }
 
     private func editorHeight(for availableHeight: CGFloat) -> CGFloat {
         max(680, availableHeight - 64)
-    }
-
-    private func moveRules(from source: IndexSet, to destination: Int) {
-        guard !isSelecting, searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        var ids = model.rules.map(\.id)
-        ids.move(fromOffsets: source, toOffset: destination)
-        model.reorderRules(ids)
-    }
-
-    private func toggleSelected(_ rule: Rule) {
-        if selectedRuleIds.contains(rule.id) {
-            selectedRuleIds.remove(rule.id)
-        } else {
-            selectedRuleIds.insert(rule.id)
-        }
-    }
-
-    private func exitSelection() {
-        isSelecting = false
-        selectedRuleIds.removeAll()
-    }
-
-    // MARK: - List controls (view mode, collapse, bulk state)
-
-    private var rulesToolbar: some View {
-        HStack(spacing: 8) {
-            if isSelecting {
-                bulkSelectionBar
-            } else {
-                Picker("View", selection: $viewModeRaw) {
-                    Image(systemName: "list.bullet.rectangle")
-                        .help("Detailed list")
-                        .tag(RuleViewMode.list.rawValue)
-                    Image(systemName: "tablecells")
-                        .help("Table with inspector")
-                        .tag(RuleViewMode.table.rawValue)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .help("Show rules as a detailed list or as a table")
-
-                if viewMode == .list {
-                    Button {
-                        model.collapseAllRules()
-                    } label: {
-                        Image(systemName: "rectangle.compress.vertical")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Collapse all rules")
-                    .disabled(!model.rules.contains { model.isRuleExpanded($0) })
-                }
-
-                Spacer()
-
-                Button {
-                    model.setRulesEnabled(model.rules, true)
-                } label: {
-                    Label("Enable All", systemImage: "checkmark.circle")
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.rules.contains { !$0.enabled })
-
-                Button {
-                    model.setRulesEnabled(model.rules, false)
-                } label: {
-                    Label("Disable All", systemImage: "pause.circle")
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.rules.contains { $0.enabled })
-
-                if viewMode == .list {
-                    Button {
-                        isSelecting = true
-                    } label: {
-                        Label("Select", systemImage: "checkmark.circlebadge")
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
-        }
-        .padding(.top, -6)
-    }
-
-    private var bulkSelectionBar: some View {
-        HStack(spacing: 8) {
-            Text("\(selectedRuleIds.count) selected")
-                .font(.callout.weight(.medium))
-                .foregroundStyle(Color.secondary)
-
-            Button {
-                let targets = model.rules.filter { selectedRuleIds.contains($0.id) }
-                model.setRulesEnabled(targets, true)
-                exitSelection()
-            } label: {
-                Label("Enable", systemImage: "checkmark.circle")
-            }
-            .buttonStyle(.bordered)
-            .disabled(selectedRuleIds.isEmpty)
-
-            Button {
-                let targets = model.rules.filter { selectedRuleIds.contains($0.id) }
-                model.setRulesEnabled(targets, false)
-                exitSelection()
-            } label: {
-                Label("Disable", systemImage: "pause.circle")
-            }
-            .buttonStyle(.bordered)
-            .disabled(selectedRuleIds.isEmpty)
-
-            Spacer()
-
-            Button(role: .destructive) {
-                isConfirmingBulkDelete = true
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            .buttonStyle(.bordered)
-            .disabled(selectedRuleIds.isEmpty)
-
-            Button {
-                exitSelection()
-            } label: {
-                Text("Done")
-            }
-            .buttonStyle(.bordered)
-        }
-    }
-
-    @ViewBuilder
-    private func ruleContextMenu(_ rule: Rule) -> some View {
-        Button {
-            editingRule = rule
-        } label: {
-            Label("Edit", systemImage: "pencil")
-        }
-
-        if model.aiSettings.enabled {
-            Button {
-                reviewingRule = rule
-            } label: {
-                Label("Review with AI…", systemImage: "sparkles")
-            }
-        }
-
-        Button {
-            model.duplicateRule(rule)
-        } label: {
-            Label("Duplicate", systemImage: "plus.square.on.square")
-        }
-
-        Button {
-            model.copyShareLink(for: rule)
-        } label: {
-            Label("Copy Share Link", systemImage: "link")
-        }
-
-        Button {
-            model.toggleRule(rule, enabled: !rule.enabled)
-        } label: {
-            Label(rule.enabled ? "Disable" : "Enable",
-                  systemImage: rule.enabled ? "pause.circle" : "checkmark.circle")
-        }
-
-        if !otherFolders.isEmpty {
-            Menu("Move to") {
-                ForEach(otherFolders, id: \.id) { folder in
-                    Button(folder.path.split(separator: "/").last.map(String.init) ?? folder.path) {
-                        model.moveRule(rule, toFolder: folder.id)
-                    }
-                }
-            }
-
-            Menu("Copy to") {
-                ForEach(otherFolders, id: \.id) { folder in
-                    Button(folder.path.split(separator: "/").last.map(String.init) ?? folder.path) {
-                        model.duplicateRule(rule, toFolder: folder.id)
-                    }
-                }
-            }
-        }
-
-        Divider()
-
-        Button(role: .destructive) {
-            model.deleteRule(rule)
-        } label: {
-            Label("Delete", systemImage: "trash")
-        }
     }
 
     @ViewBuilder
@@ -703,202 +452,71 @@ struct RuleListView: View {
         )
     }
 
+    /// What the selected rules can be made to do together. Enable and
+    /// Disable are also one click away on each row's checkbox.
+    private var selectionMenu: some View {
+        let selected = model.selectedRules
+        return Menu {
+            Button("Enable") { model.setRulesEnabled(selected, true) }
+                .disabled(!selected.contains { !$0.enabled })
+            Button("Disable") { model.setRulesEnabled(selected, false) }
+                .disabled(!selected.contains { $0.enabled })
+            Divider()
+            Button("Duplicate") { selected.forEach { model.duplicateRule($0) } }
+        } label: {
+            Label("Actions", systemImage: "ellipsis.circle")
+        }
+        .disabled(selected.isEmpty)
+        .help("Change the selected rules together")
+    }
+
+    /// Deleting is destructive, so it keeps a confirmation and stays out
+    /// of the Actions menu.
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            isConfirmingDelete = true
+        } label: {
+            Label("Delete", systemImage: "trash")
+        }
+        .keyboardShortcut(.delete, modifiers: .command)
+        .disabled(model.selectedRuleIds.isEmpty)
+        .help("Delete the selected rules (⌘⌫)")
+    }
+
+    private var inspectorToggle: some View {
+        Button {
+            showsInspector.toggle()
+        } label: {
+            Label("Inspector", systemImage: "sidebar.right")
+        }
+        .keyboardShortcut("i", modifiers: [.command, .option])
+        .help("Show or hide the inspector (⌥⌘I)")
+    }
+
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            if model.selectedFolderId == nil {
-                Image(systemName: "sidebar.left")
-                    .font(.largeTitle)
-                    .foregroundStyle(Color.secondary)
-                Text("No folder selected")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.primary)
-                Text("Pick a folder on the left to see its rules.")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
-                    .multilineTextAlignment(.center)
-            } else {
-                Image(systemName: "list.bullet.rectangle")
-                    .font(.largeTitle)
-                    .foregroundStyle(Color.secondary)
-                Text("No rules yet")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.primary)
-                Text("Create a rule to automate files in this folder.")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
-                    .multilineTextAlignment(.center)
-                Button {
-                    guard let folderId = model.selectedFolderId else { return }
-                    editingRule = Rule(folderId: folderId, name: "New Rule")
-                } label: {
-                    Label("New Rule", systemImage: "plus")
-                }
+        ContentUnavailableView {
+            Label("No rules yet", systemImage: "list.bullet.rectangle")
+        } description: {
+            Text("Create a rule to automate files in this folder.")
+        } actions: {
+            Button("New Rule") { model.startNewRule() }
                 .buttonStyle(.borderedProminent)
-                .padding(.top, 8)
-                Menu {
-                    ForEach(RuleTemplate.allCases) { template in
-                        Button {
-                            guard let folderId = model.selectedFolderId else { return }
-                            var rule = template.rule(folderId: folderId)
-                            rule.name = localized(template.title)
-                            editingRule = rule
-                        } label: {
-                            Label(localized(template.title), systemImage: template.systemImage)
-                        }
+            Menu {
+                ForEach(RuleTemplate.allCases) { template in
+                    Button {
+                        guard let folderId = model.selectedFolderId else { return }
+                        var rule = template.rule(folderId: folderId)
+                        rule.name = localized(template.title)
+                        editingRule = rule
+                    } label: {
+                        Label(localized(template.title), systemImage: template.systemImage)
                     }
-                } label: {
-                    Text("Start from a Template")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Opens a ready-made rule in the editor. Nothing runs until you save it and turn it on.")
+            } label: {
+                Text("Start from a Template")
             }
+            .help("Opens a ready-made rule in the editor. Nothing runs until you save it and turn it on.")
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 50)
-    }
-}
-
-private struct RuleCard: View {
-    @EnvironmentObject var model: AppModel
-    let rule: Rule
-    let order: Int
-    var matchHint: String? = nil
-    let isExpanded: Bool
-    let isSelecting: Bool
-    let isSelected: Bool
-    let onToggleExpanded: () -> Void
-    let onToggleSelected: () -> Void
-    let onEdit: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                if isSelecting {
-                    Button(action: onToggleSelected) {
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(isSelected ? ForelTheme.accent : Color.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .frame(width: 18, height: 24)
-                } else {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondary.opacity(0.6))
-                        .frame(width: 18, height: 24)
-                        .pointingHandCursor()
-                }
-
-                Button(action: isSelecting ? onToggleSelected : onToggleExpanded) {
-                    HStack(spacing: 8) {
-                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.secondary.opacity(0.75))
-                            .frame(width: 12)
-
-                        ZStack {
-                            Circle().fill(ForelTheme.accent.opacity(0.16))
-                            Text("\(order)")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(ForelTheme.accent)
-                        }
-                        .frame(width: 22, height: 22)
-                    }
-                    .frame(width: 54, height: 30)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .pointingHandCursor()
-
-                Toggle(isOn: enabledBinding) {
-                    Text(localized(rule.enabled ? "Enabled" : "Disabled"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(rule.enabled ? ForelTheme.accent : Color.secondary)
-                }
-                .toggleStyle(.switch)
-                .tint(ForelTheme.accent)
-                .controlSize(.small)
-
-                Button(action: isSelecting ? onToggleSelected : onToggleExpanded) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(rule.name)
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                        if let matchHint {
-                            Text(matchHint)
-                                .font(.caption)
-                                .foregroundStyle(ForelTheme.accent)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                        HStack(spacing: 6) {
-                            metaPill(icon: "line.3.horizontal.decrease.circle", text: "\(rule.conditions.count)")
-                            metaPill(icon: "bolt.fill", text: "\(rule.actions.count)")
-                            if let linked = model.linkedFolderCounts[rule.id] {
-                                metaPill(icon: "link", text: String(localized: "also in \(linked) folder\(linked == 1 ? "" : "s")"))
-                                    .help("This rule's basics and conditions are shared with \(linked) other watched folder\(linked == 1 ? "" : "s"); editing them changes every copy. Each folder keeps its own actions.")
-                            }
-                            if let stats = model.runStats(for: rule) {
-                                let totalRuns = stats.successCount + stats.failedCount
-                                if totalRuns > 0 {
-                                    Text("\(totalRuns) run\(totalRuns == 1 ? "" : "s") (30d)")
-                                        .font(.caption)
-                                        .foregroundStyle(Color.secondary)
-                                        .help("Last 30 days: \(stats.successCount) successful, \(stats.failedCount) failed")
-                                }
-                            }
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .pointingHandCursor()
-
-                Spacer(minLength: 8)
-
-                Button(action: onEdit) {
-                    Image(systemName: "pencil")
-                }
-                .buttonStyle(.bordered)
-
-                Button(role: .destructive) {
-                    model.deleteRule(rule)
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.bordered).tint(.red)
-            }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 12)
-
-            if isExpanded {
-                Divider()
-                    .overlay(ForelTheme.divider)
-                    .padding(.horizontal, 12)
-                RuleDetails(rule: rule)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ForelTheme.surface))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isExpanded ? ForelTheme.accent.opacity(0.55) : ForelTheme.surfaceBorder)
-        )
-        .opacity(rule.enabled ? 1 : 0.6)
-    }
-
-    private func metaPill(icon: String, text: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon).font(.caption)
-            Text(text).font(.caption.weight(.medium))
-        }
-        .foregroundStyle(Color.secondary)
-    }
-
-
-    private var enabledBinding: Binding<Bool> {
-        Binding(get: { rule.enabled }, set: { model.toggleRule(rule, enabled: $0) })
     }
 }
 
@@ -978,6 +596,42 @@ struct RuleDetails: View {
     }
 
     private func ruleDetailRow(_ row: RuleDetailRow) -> some View {
+        // Kinds without parameters ("Move to Trash") would repeat the badge.
+        let showsTitle = !row.title.isEmpty && row.title.lowercased() != row.badge.lowercased()
+        let title = Text(row.title)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(Color.primary)
+        return VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    detailBadge(row)
+                    if showsTitle {
+                        title.lineLimit(1).fixedSize()
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    detailBadge(row)
+                    if showsTitle {
+                        title.lineLimit(2).truncationMode(.middle).padding(.leading, 22)
+                    }
+                }
+            }
+            // The detail is usually a path, which needs the pane's full width.
+            if let detail = row.detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
+                    .lineLimit(nil)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .padding(.leading, 22)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 2)
+    }
+
+    private func detailBadge(_ row: RuleDetailRow) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: row.icon)
                 .font(.subheadline.weight(.semibold))
@@ -988,6 +642,7 @@ struct RuleDetails: View {
                 .font(.caption.weight(.bold))
                 .foregroundStyle(ForelTheme.accent)
                 .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
                 .background(
@@ -998,23 +653,7 @@ struct RuleDetails: View {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(ForelTheme.accent.opacity(0.25))
                 )
-
-            Text(row.title)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-
-            if let detail = row.detail, !detail.isEmpty {
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 2)
     }
 
     /// The script file a script action runs, or nil when its script is embedded.
@@ -1026,16 +665,15 @@ struct RuleDetails: View {
 
     private func actionSummary(_ action: Action) -> (title: String, detail: String?) {
         switch action.kind {
-        case .moveToFolder:
-            return ("to folder", action.params[ActionParam.destination]?.stringValue)
-        case .copyToFolder:
-            return ("to folder", action.params[ActionParam.destination]?.stringValue)
+        // The badge already names the kind; the path below says where.
+        case .moveToFolder, .copyToFolder:
+            return ("", action.params[ActionParam.destination]?.stringValue)
         case .rename:
             return ("to \(action.params[ActionParam.pattern]?.stringValue ?? "")", action.params[ActionParam.cleanFileName]?.boolValue == true ? "clean file name" : nil)
         case .sortIntoSubfolder:
             return ("into \(action.params[ActionParam.subfolder]?.stringValue ?? "subfolder")", nil)
         case .syncToFolder, .syncFolders:
-            return ("sync to folder", action.params[ActionParam.destination]?.stringValue)
+            return ("", action.params[ActionParam.destination]?.stringValue)
         case .upload:
             let destination = action.params[ActionParam.uploadURL]?.stringValue ?? ""
             return ("upload", destination.isEmpty ? nil : UploadDestination.displayString(for: destination))
@@ -1135,18 +773,6 @@ private struct RuleDetailRow: Identifiable {
     let badge: String
     let title: String
     let detail: String?
-}
-
-private extension View {
-    func pointingHandCursor() -> some View {
-        onHover { isHovering in
-            if isHovering {
-                NSCursor.pointingHand.push()
-            } else {
-                NSCursor.pop()
-            }
-        }
-    }
 }
 
 extension PreviewResult: Identifiable {

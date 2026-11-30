@@ -95,7 +95,7 @@ struct RuleEditorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             ViewHeader(
-                title: rule.name.isEmpty ? "New Rule" : "Edit Rule",
+                title: model.rules.contains { $0.id == rule.id } ? "Edit Rule" : "New Rule",
                 subtitle: "Conditions decide which files match; actions decide what happens",
                 systemImage: "slider.horizontal.3"
             ) {
