@@ -39,9 +39,10 @@ public enum RuleSearch {
     public static func searchableTerms(of rule: Rule) -> [(field: Field, text: String)] {
         var terms: [(Field, String)] = [(.name, rule.name)]
         for condition in rule.conditions {
-            let text = [condition.kind.label, condition.operator.label, condition.value]
+            var text = [condition.kind.label, condition.operator.label, condition.value]
                 .filter { !$0.isEmpty }
                 .joined(separator: " ")
+            if condition.caseInsensitive { text += " (ignoring case)" }
             terms.append((.condition, text))
         }
         for action in rule.actions.sorted(by: { $0.position < $1.position }) {

@@ -824,6 +824,15 @@ private struct ConditionRow: View {
                     .frame(minHeight: 22)
                     .layoutPriority(1)
 
+                // The one text option worth a control: without it, matching
+                // "CleanShot" any way it is typed means writing a regex.
+                if condition.offersCaseOption {
+                    Toggle("Ignore case", isOn: $condition.caseInsensitive)
+                        .toggleStyle(.checkbox)
+                        .help("Matches regardless of letter case: CleanShot, cleanshot and CLEANSHOT all count. For a regex, the same as starting the pattern with (?i).")
+                        .fixedSize()
+                }
+
                 Button(action: onDelete) {
                     Image(systemName: "minus")
                 }

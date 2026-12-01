@@ -31,7 +31,7 @@ extension ISO8601DateFormatter {
 /// `~/Library/Application Support/<AppIdentity.bundleIdentifier>/forel.db`
 /// (copied on first launch from an earlier identifier's folder) keeps working.
 public final class Database: @unchecked Sendable {
-    public static let currentSchemaVersion: Int64 = 12
+    public static let currentSchemaVersion: Int64 = 13
 
     private let handle: OpaquePointer
     private let lock = NSLock()
@@ -782,7 +782,7 @@ public final class Database: @unchecked Sendable {
     private func listConditionGroups(ruleId: String) throws -> [ConditionGroup] {
         let stmt = try statement(
             """
-            SELECT cg.id, cg.match, c.id, c.rule_id, c.kind, c.operator, c.value
+            SELECT cg.id, cg.match, c.id, c.rule_id, c.kind, c.operator, c.value, c.case_insensitive
             FROM condition_groups cg
             LEFT JOIN conditions c ON c.group_id = cg.id
             WHERE cg.rule_id=?1
@@ -804,7 +804,8 @@ public final class Database: @unchecked Sendable {
                         ruleId: stmt.columnText(3),
                         kind: ConditionKind(dbValue: stmt.columnText(4)),
                         operator: Operator(dbValue: stmt.columnText(5)),
-                        value: stmt.columnText(6)
+                        value: stmt.columnText(6),
+                        caseInsensitive: stmt.columnBool(7)
                     )
                 )
             }
@@ -826,7 +827,7 @@ public final class Database: @unchecked Sendable {
 
     private func insertCondition(_ condition: Condition, groupId: String? = nil) throws {
         let stmt = try statement(
-            "INSERT INTO conditions (id, rule_id, kind, operator, value, group_id) VALUES (?1,?2,?3,?4,?5,?6)"
+            "INSERT INTO conditions (id, rule_id, kind, operator, value, group_id, case_insensitive) VALUES (?1,?2,?3,?4,?5,?6,?7)"
         )
         stmt.bind(1, condition.id)
         stmt.bind(2, condition.ruleId)
@@ -834,6 +835,7 @@ public final class Database: @unchecked Sendable {
         stmt.bind(4, condition.operator.rawValue)
         stmt.bind(5, condition.value)
         stmt.bind(6, groupId)
+        stmt.bind(7, bool: condition.caseInsensitive)
         try stmt.runToCompletion()
     }
 

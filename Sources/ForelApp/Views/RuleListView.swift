@@ -545,7 +545,7 @@ struct RuleDetails: View {
             RuleDetailRow(
                 icon: condition.kind.iconSystemName,
                 badge: condition.kind.label,
-                title: "\(condition.operator.label) \(conditionValueLabel(condition))",
+                title: "\(condition.operator.label) \(conditionValueLabel(condition))\(condition.caseInsensitive ? " (\(localized("ignoring case")))" : "")",
                 detail: nil
             )
         }
