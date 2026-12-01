@@ -25,6 +25,7 @@ All notable changes to Forel are documented here. Format loosely follows
 
 - The rule editor is titled “New Rule” when creating a rule and “Edit Rule” only when editing an existing one.
 - The rules table's Actions menu offers Enable All / Disable All for the folder again, with or without a selection, and rules can be dragged to a new position in execution order again (Move Up / Move Down stay for a single step).
+- Duplicating a rule, or exporting and importing it, keeps the “Ignore case” option of its text conditions.
 
 ## [1.4.0] - 2026-11-28
 
