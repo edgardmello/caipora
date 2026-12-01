@@ -153,6 +153,49 @@ private func writeTestImage(width: Int, height: Int, dateTaken: String? = nil, t
         #expect(ConditionEvaluator.evaluate(makeCondition(.contents, .contains, "paid"), path: textFile))
     }
 
+    @Test func ignoreCaseOptionFoldsEveryTextOperator() throws {
+        let dir = TempDir()
+        let file = dir.file("CleanShot 2026-12-01 at 09.00.00.png")
+        try FinderTags.writeComment(file, "Taken by CleanShot")
+
+        // Without the option, text compares case-sensitively — exactly how
+        // every rule saved before it existed ran.
+        #expect(!ConditionEvaluator.evaluate(makeCondition(.name, .contains, "cleanshot"), path: file))
+        #expect(!ConditionEvaluator.evaluate(makeCondition(.finderComment, .contains, "cleanshot"), path: file))
+
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .contains, "cleanshot", caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .contains, "CLEANSHOT", caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .is, "CleanShot 2026-12-01 at 09.00.00", caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .is, "cleanshot 2026-12-01 at 09.00.00.png", caseInsensitive: true), path: file))
+        #expect(!ConditionEvaluator.evaluate(makeCondition(.name, .isNot, "CLEANSHOT 2026-12-01 at 09.00.00", caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .startsWith, "cleanshot", caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .endsWith, "AT 09.00.00", caseInsensitive: true), path: file))
+        #expect(!ConditionEvaluator.evaluate(makeCondition(.name, .doesNotContain, "CLEANSHOT", caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.filePath, .contains, dir.path.uppercased(), caseInsensitive: true), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.finderComment, .contains, "cleanshot", caseInsensitive: true), path: file))
+
+        // A regex gets the (?i) the user would otherwise have to know to type.
+        let pattern = #"^cleanshot \d{4}"#
+        #expect(!ConditionEvaluator.evaluate(makeCondition(.name, .matchesRegex, pattern), path: file))
+        #expect(ConditionEvaluator.evaluate(makeCondition(.name, .matchesRegex, pattern, caseInsensitive: true), path: file))
+    }
+
+    @Test func onlyTextKindsOfferTheCaseOption() {
+        // Kinds that already ignore case by nature have nothing to toggle.
+        #expect(makeCondition(.name, .contains, "x").offersCaseOption)
+        #expect(makeCondition(.filePath, .contains, "x").offersCaseOption)
+        #expect(makeCondition(.finderComment, .contains, "x").offersCaseOption)
+        #expect(makeCondition(.spotlightMetadata, .contains, "x").offersCaseOption)
+        #expect(makeCondition(.downloadedFromWebsite, .contains, "x").offersCaseOption)
+        #expect(makeCondition(.downloadedWithApp, .is, "Safari").offersCaseOption)
+        #expect(makeCondition(.rawWhereFromMetadata, .contains, "x").offersCaseOption)
+        #expect(makeCondition(.contents, .matchesRegex, "x").offersCaseOption)
+        #expect(!makeCondition(.contents, .contains, "x").offersCaseOption)
+        #expect(!makeCondition(.extension_, .contains, "x").offersCaseOption)
+        #expect(!makeCondition(.tags, .contains, "x").offersCaseOption)
+        #expect(!makeCondition(.sizeBytes, .greaterThan, "1 MB").offersCaseOption)
+    }
+
     @Test(arguments: [
         ("Desktop.ini", "Desktop"),
         ("report.pdf", "report"),

@@ -44,8 +44,8 @@ final class TempDir {
     }
 }
 
-func makeCondition(_ kind: ConditionKind, _ op: Operator, _ value: String, ruleId: String = "rule") -> Condition {
-    Condition(ruleId: ruleId, kind: kind, operator: op, value: value)
+func makeCondition(_ kind: ConditionKind, _ op: Operator, _ value: String, ruleId: String = "rule", caseInsensitive: Bool = false) -> Condition {
+    Condition(ruleId: ruleId, kind: kind, operator: op, value: value, caseInsensitive: caseInsensitive)
 }
 
 func makeAction(_ kind: ActionKind, _ params: JSONValue, position: Int64 = 0, ruleId: String = "rule") -> Action {

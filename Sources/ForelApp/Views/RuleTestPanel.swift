@@ -322,7 +322,8 @@ struct ActionPreviewRow: View {
 
 extension ConditionPreview {
     var label: String {
-        "\(kind.label) \(`operator_`.label) \(value)"
+        let text = "\(kind.label) \(`operator_`.label) \(value)"
+        return caseInsensitive ? "\(text) (\(String(localized: "ignoring case")))" : text
     }
 }
 

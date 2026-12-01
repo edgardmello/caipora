@@ -38,6 +38,38 @@ import Foundation
         #expect(FileManager.default.fileExists(atPath: file))
     }
 
+    @Test func ignoreCaseConditionMatchesTheSameWayInPreviewAndRunNow() throws {
+        let dir = TempDir()
+        let file = dir.file("CleanShot 2026-12-01 at 09.00.00.png", contents: "shot")
+        let action = makeAction(.rename, .object([ActionParam.pattern: .string("screenshot.png")]))
+        let rule = makeRule(
+            name: "screenshots",
+            conditions: [makeCondition(.name, .contains, "cleanshot", caseInsensitive: true)],
+            actions: [action]
+        )
+
+        // Dry Run (previewFile) and Run Now / the watcher (run) share `plan`,
+        // so the option has to read the same on both paths.
+        let preview = try #require(RuleEngine.previewFile(path: file, depth: 0, rules: [rule]))
+        #expect(preview.rules[0].matched)
+        #expect(preview.rules[0].conditions[0].matched)
+        #expect(preview.rules[0].conditions[0].caseInsensitive)
+        #expect(preview.rules[0].actions[0].status == DryRunStatus.wouldRun)
+
+        let result = RuleEngine.run(path: file, depth: 0, rules: [rule], batchId: "case")
+        #expect(result.history.count == 1)
+        #expect(result.history[0].status == HistoryStatus.applied)
+
+        // The same file, with the option off, is left alone on both paths.
+        let strict = makeRule(
+            name: "strict",
+            conditions: [makeCondition(.name, .contains, "cleanshot")],
+            actions: [action]
+        )
+        #expect(RuleEngine.previewFile(path: file, depth: 0, rules: [strict]) == nil)
+        #expect(RuleEngine.run(path: file, depth: 0, rules: [strict], batchId: "strict").history.isEmpty)
+    }
+
     @Test func sortIntoSubfolderExpandsTokensTheSameWayInPreviewAndRunNow() throws {
         let dir = TempDir()
         let file = dir.file("acme_invoice.txt", contents: "paid")

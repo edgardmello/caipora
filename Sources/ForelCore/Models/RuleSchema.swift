@@ -245,6 +245,27 @@ public extension ConditionKind {
     }
 }
 
+// MARK: - Condition case option
+
+public extension Condition {
+    /// Whether ignoring letter case is this condition's choice to make. Kinds
+    /// that already compare case-insensitively by nature — extension, tags,
+    /// and contents under the plain operators (Finder/Spotlight convention) —
+    /// have nothing to toggle; contents only gains the option for a regex,
+    /// which otherwise keeps its own case rules.
+    var offersCaseOption: Bool {
+        switch kind {
+        case .name, .filePath, .finderComment, .spotlightMetadata,
+             .downloadedFromWebsite, .downloadedWithApp, .rawWhereFromMetadata:
+            return true
+        case .contents:
+            return `operator` == .matchesRegex
+        default:
+            return false
+        }
+    }
+}
+
 // MARK: - File kinds (for the `kind` condition)
 
 public enum FileKindCatalog {

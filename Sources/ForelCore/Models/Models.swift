@@ -150,13 +150,47 @@ public struct Condition: Codable, Equatable, Sendable {
     public var kind: ConditionKind
     public var `operator`: Operator
     public var value: String
+    /// Compares text regardless of letter case (CleanShot, cleanshot and
+    /// CLEANSHOT all count). Off by default, so every rule saved before this
+    /// existed keeps matching exactly as it did. Only meaningful for the
+    /// kinds `offersCaseOption` is true for.
+    public var caseInsensitive: Bool
 
-    public init(id: String = UUID().uuidString, ruleId: String, kind: ConditionKind, operator: Operator, value: String) {
+    public init(id: String = UUID().uuidString, ruleId: String, kind: ConditionKind, operator: Operator, value: String, caseInsensitive: Bool = false) {
         self.id = id
         self.ruleId = ruleId
         self.kind = kind
         self.operator = `operator`
         self.value = value
+        self.caseInsensitive = caseInsensitive
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, ruleId, kind, `operator`, value, caseInsensitive
+    }
+
+    /// Rules shared or exported before the case option existed have no
+    /// `caseInsensitive` key; they decode as case-sensitive, as they ran.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        ruleId = try c.decode(String.self, forKey: .ruleId)
+        kind = try c.decode(ConditionKind.self, forKey: .kind)
+        `operator` = try c.decode(Operator.self, forKey: .operator)
+        value = try c.decode(String.self, forKey: .value)
+        caseInsensitive = try c.decodeIfPresent(Bool.self, forKey: .caseInsensitive) ?? false
+    }
+
+    /// Writes `caseInsensitive` only when on, so the default keeps exports
+    /// and share links byte-identical to what earlier versions produced.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(ruleId, forKey: .ruleId)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(self.operator, forKey: .operator)
+        try c.encode(value, forKey: .value)
+        if caseInsensitive { try c.encode(true, forKey: .caseInsensitive) }
     }
 }
 

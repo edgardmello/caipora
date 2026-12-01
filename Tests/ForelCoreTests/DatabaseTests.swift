@@ -195,6 +195,21 @@ import SQLite3
         #expect(try db.getSetting("show_menu_bar_icon") == "1")
     }
 
+    @Test func conditionCaseOptionRoundTrips() throws {
+        let db = try makeDB()
+        let folder = WatchedFolder(path: "/tmp/forel-test-\(UUID().uuidString)")
+        try db.insertFolder(folder)
+        var rule = makeRule(folderId: folder.id, name: "screenshots")
+        rule.conditions = [makeCondition(.name, .contains, "cleanshot", ruleId: rule.id, caseInsensitive: true)]
+        try db.insertRule(rule)
+        #expect(try db.listRules(folderId: folder.id).first?.conditions.first?.caseInsensitive == true)
+
+        var edited = rule
+        edited.conditions[0].caseInsensitive = false
+        try db.saveRule(edited, sharingWith: [])
+        #expect(try db.listRules(folderId: folder.id).first?.conditions.first?.caseInsensitive == false)
+    }
+
     @Test func ruleRoundTripPreservesNoneConditionMatching() throws {
         let db = try makeDB()
         let folder = WatchedFolder(path: "/tmp/forel-test-\(UUID().uuidString)")
@@ -700,6 +715,8 @@ import SQLite3
     let rules = try db.listRules(folderId: "f1")
 
     let anyRule = try #require(rules.first(where: { $0.id == "r1" }))
+    // Conditions from before the case option existed decode as case-sensitive.
+    #expect(anyRule.conditionGroups.flatMap(\.conditions).allSatisfy { $0.caseInsensitive == false })
     #expect(anyRule.conditionMatch == .any)
     #expect(anyRule.conditionGroups.count == 1)
     #expect(anyRule.conditionGroups[0].match == .any)

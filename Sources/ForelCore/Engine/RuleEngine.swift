@@ -50,16 +50,19 @@ public struct ConditionPreview: Sendable {
     public let operator_: Operator
     public let value: String
     public let matched: Bool
+    /// The condition compared text ignoring letter case; the Dry Run says so.
+    public let caseInsensitive: Bool
     /// Optional secondary line shown in the Dry Run — e.g. for `contents`, which
     /// extraction strategy was used ("PDF text") or why nothing was read.
     public let detail: String?
 
-    public init(kind: ConditionKind, operator_: Operator, value: String, matched: Bool, detail: String? = nil) {
+    public init(kind: ConditionKind, operator_: Operator, value: String, matched: Bool, detail: String? = nil, caseInsensitive: Bool = false) {
         self.kind = kind
         self.operator_ = operator_
         self.value = value
         self.matched = matched
         self.detail = detail
+        self.caseInsensitive = caseInsensitive
     }
 }
 
@@ -397,7 +400,8 @@ public enum RuleEngine {
                     operator_: condition.operator,
                     value: condition.value,
                     matched: result.matched,
-                    detail: result.message
+                    detail: result.message,
+                    caseInsensitive: condition.caseInsensitive
                 )
             }
             // `contents` runs the extraction pipeline once and reports which
@@ -415,14 +419,16 @@ public enum RuleEngine {
                     operator_: condition.operator,
                     value: condition.value,
                     matched: result.matched,
-                    detail: detail
+                    detail: detail,
+                    caseInsensitive: condition.caseInsensitive
                 )
             }
             return ConditionPreview(
                 kind: condition.kind,
                 operator_: condition.operator,
                 value: condition.value,
-                matched: ConditionEvaluator.evaluate(condition, path: path)
+                matched: ConditionEvaluator.evaluate(condition, path: path),
+                caseInsensitive: condition.caseInsensitive
             )
         }
     }

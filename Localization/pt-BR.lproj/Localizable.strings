@@ -58,6 +58,7 @@
 "Can't undo this action" = "Não é possível desfazer esta ação";
 "Cancel" = "Cancelar";
 "Change path of folder…" = "Mudar o caminho da pasta…";
+"Change the selected rules together, or every rule in this folder" = "Altere juntas as regras selecionadas, ou todas as regras desta pasta";
 "Check Access" = "Verificar Acesso";
 "Check Again" = "Verificar de Novo";
 "Check Now" = "Verificar Agora";
@@ -179,6 +180,8 @@
 "IF" = "SE";
 "If a file already exists" = "Se o arquivo já existir";
 "Ignore" = "Ignorar";
+"Ignore case" = "Ignorar maiúsculas e minúsculas";
+"ignoring case" = "ignorando maiúsculas e minúsculas";
 "Image height" = "Altura da imagem";
 "Image width" = "Largura da imagem";
 "Import / Export" = "Importar / Exportar";
@@ -209,6 +212,7 @@
 "Make this folder’s rule independent on save" = "Tornar a regra desta pasta independente ao salvar";
 "Match" = "Corresponder";
 "Matched only" = "Só os que combinaram";
+"Matches regardless of letter case: CleanShot, cleanshot and CLEANSHOT all count. For a regex, the same as starting the pattern with (?i)." = "Compara sem diferenciar maiúsculas de minúsculas: CleanShot, cleanshot e CLEANSHOT contam igual. Para uma expressão regular, equivale a começar o padrão com (?i).";
 "Metadata" = "Metadados";
 "Mode" = "Modo";
 "Model ID" = "ID do modelo";

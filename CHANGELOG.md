@@ -5,6 +5,10 @@ All notable changes to Forel are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- Text conditions (Name, File path, Finder comment, Spotlight, download metadata, and Contents with a regex) have an “Ignore case” option: with it on, CleanShot, cleanshot and CLEANSHOT all match, without writing a regex. Existing rules keep comparing case-sensitively until the option is turned on.
+
 ### Changed
 
 - Forel now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
@@ -19,6 +23,7 @@ All notable changes to Forel are documented here. Format loosely follows
 ### Fixed
 
 - The rule editor is titled “New Rule” when creating a rule and “Edit Rule” only when editing an existing one.
+- The rules table's Actions menu offers Enable All / Disable All for the folder again, with or without a selection, and rules can be dragged to a new position in execution order again (Move Up / Move Down stay for a single step).
 
 ## [1.4.0] - 2026-11-28
 
