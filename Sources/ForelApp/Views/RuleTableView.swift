@@ -19,8 +19,9 @@ import ForelCore
 
 /// The rules of the selected folder as a native table, in execution order.
 /// Selection is multiple (⌘/⇧), double-click or Return edits, and the
-/// context menu carries every per-rule action. Order changes through
-/// Move Up / Move Down, since a `Table` has no drag-to-reorder on macOS.
+/// context menu carries every per-rule action. Order changes by dragging a
+/// row (the row is the drag source, the list the drop target) or with
+/// Move Up / Move Down for a single step.
 struct RuleTableView: View {
     @EnvironmentObject var model: AppModel
     let rules: [Rule]
@@ -33,7 +34,7 @@ struct RuleTableView: View {
     let onDelete: ([Rule]) -> Void
 
     var body: some View {
-        Table(rules, selection: $model.selectedRuleIds) {
+        Table(of: Rule.self, selection: $model.selectedRuleIds) {
             TableColumn("On") { rule in
                 Toggle("", isOn: Binding(get: { rule.enabled }, set: { model.toggleRule(rule, enabled: $0) }))
                     .toggleStyle(.checkbox)
@@ -113,6 +114,14 @@ struct RuleTableView: View {
             }
             .width(56)
             .alignment(.leading)
+        } rows: {
+            ForEach(rules) { rule in
+                TableRow(rule)
+                    .draggable(rule.id)
+            }
+            .dropDestination(for: String.self) { index, ids in
+                dropRules(ids, at: index)
+            }
         }
         .contextMenu(forSelectionType: String.self) { ids in
             let targets = rules.filter { ids.contains($0.id) }
@@ -168,6 +177,17 @@ struct RuleTableView: View {
             return .handled
         }
         .scrollContentBackground(.hidden)
+    }
+
+    /// Reorders execution order after a drag: the dragged rule goes where the
+    /// row at `index` is now (or after the last row). Worked out on the
+    /// folder's full rule list, so it also lands sensibly while a search
+    /// filters the table. See `RuleOrdering.idsAfterDrop`.
+    private func dropRules(_ ids: [String], at index: Int) {
+        guard let id = ids.first,
+              let ordered = RuleOrdering.idsAfterDrop(all: model.rules.map(\.id), visible: rules.map(\.id), dragging: id, at: index)
+        else { return }
+        model.reorderRules(ordered)
     }
 }
 

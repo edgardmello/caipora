@@ -452,22 +452,31 @@ struct RuleListView: View {
         )
     }
 
-    /// What the selected rules can be made to do together. Enable and
-    /// Disable are also one click away on each row's checkbox.
+    /// What the rules can be made to do together. Enable and Disable act on
+    /// the selection; Enable All / Disable All act on every rule in the
+    /// folder, with or without a selection. Each row's checkbox is one click
+    /// for a single rule.
     private var selectionMenu: some View {
         let selected = model.selectedRules
+        let all = model.rules
         return Menu {
             Button("Enable") { model.setRulesEnabled(selected, true) }
                 .disabled(!selected.contains { !$0.enabled })
             Button("Disable") { model.setRulesEnabled(selected, false) }
                 .disabled(!selected.contains { $0.enabled })
             Divider()
+            Button("Enable All") { model.setRulesEnabled(all, true) }
+                .disabled(!all.contains { !$0.enabled })
+            Button("Disable All") { model.setRulesEnabled(all, false) }
+                .disabled(!all.contains { $0.enabled })
+            Divider()
             Button("Duplicate") { selected.forEach { model.duplicateRule($0) } }
+                .disabled(selected.isEmpty)
         } label: {
             Label("Actions", systemImage: "ellipsis.circle")
         }
-        .disabled(selected.isEmpty)
-        .help("Change the selected rules together")
+        .disabled(all.isEmpty)
+        .help("Change the selected rules together, or every rule in this folder")
     }
 
     /// Deleting is destructive, so it keeps a confirmation and stays out
