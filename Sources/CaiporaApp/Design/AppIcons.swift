@@ -16,15 +16,36 @@
 
 import AppKit
 
-/// Bundled brand assets: the full-colour Caipora leaf app icon and the white
-/// glyph used in the menu bar (`Resources/AppIcon.png`, `Resources/TrayIcon.png`
+/// Bundled brand assets: the app icon (`Resources/AppIcon.png`, also shown in
+/// the Dock, the quick panel and About) and the menu bar glyphs
+/// (`Resources/caipora-active-template@1x.png` and its 2x, 3x and paused
+/// counterparts).
 @MainActor
 enum AppIcons {
     static let appIcon: NSImage? = loadImage("AppIcon")
-    /// White-on-transparent leaf glyph, sized down for the menu bar.
-    static let trayGlyph: NSImage? = loadImage("TrayIcon")
+
+    /// A brand glyph for the menu bar, 24 × 20 pt. The bundle carries it in
+    /// black with alpha at 1x, 2x and 3x; the three go into one image at the
+    /// same point size, so AppKit draws the one that matches the screen.
+    /// `nil` when the bundle doesn't carry it, so the caller can fall back to
+    /// a system symbol.
+    static func menuBarGlyph(paused: Bool) -> NSImage? {
+        let name = paused ? "caipora-paused-template" : "caipora-active-template"
+        let pointSize = NSSize(width: 24, height: 20)
+        let image = NSImage(size: pointSize)
+        for scale in [1, 2, 3] {
+            guard let url = resourceURL("\(name)@\(scale)x"), let bitmap = NSImageRep(contentsOf: url) as? NSBitmapImageRep else { continue }
+            bitmap.size = pointSize
+            image.addRepresentation(bitmap)
+        }
+        return image.representations.isEmpty ? nil : image
+    }
 
     private static func loadImage(_ name: String) -> NSImage? {
+        resourceURL(name).flatMap { NSImage(contentsOf: $0) }
+    }
+
+    private static func resourceURL(_ name: String) -> URL? {
         let candidates: [URL?] = [
             Bundle.module.url(forResource: name, withExtension: "png"),
             Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Resources"),
@@ -36,11 +57,6 @@ enum AppIcons {
             Bundle.main.bundleURL.appendingPathComponent("Resources/\(name).png")
         ]
 
-        for candidate in candidates.compactMap({ $0 }) {
-            if let image = NSImage(contentsOf: candidate) {
-                return image
-            }
-        }
-        return nil
+        return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 }

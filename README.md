@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="assets/caipora-icon.png" alt="Caipora" width="120" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/caipora-horizontal-reverse.png">
+  <img src="assets/brand/caipora-horizontal-color.png" alt="Caipora" width="320" />
+</picture>
 
 # Caipora
 

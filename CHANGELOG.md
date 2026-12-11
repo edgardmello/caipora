@@ -12,6 +12,7 @@ All notable changes to Caipora are documented here. Format loosely follows
 ### Changed
 
 - The app is renamed to Caipora (it was Forel). An installed Forel updates to it as usual, and the first launch takes over its rules, history, settings and saved AI keys. macOS asks once more for folder access and Full Disk Access, and may ask you to allow Caipora under Login Items & Extensions. Existing `forel://` links, `.forelrules` files and `$FOREL_*` script variables keep working.
+- Caipora has its own app icon and menu bar glyph. The menu bar glyph now takes the colour of the menu bar it is on instead of always being white, and shows that watching is paused by its shape, with a pause sign beside the eye, instead of a red dot alone.
 - Caipora now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
 - Caipora now requires macOS 26 Tahoe or later.
 - Caipora's interface now uses the macOS fonts and colours throughout, so it follows the system appearance, accent colour and Increase Contrast setting. The accent colour setting defaults to System; the eight presets remain available.

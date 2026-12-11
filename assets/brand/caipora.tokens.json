@@ -1,0 +1,45 @@
+{
+  "brand": {
+    "forest": "#123D31",
+    "deep": "#0B2B23",
+    "moss": "#528064",
+    "amber": "#F39A38",
+    "ivory": "#F5EFDF",
+    "mist": "#DCE7DC",
+    "ink": "#192923"
+  },
+  "light": {
+    "background": "#F7F8F4",
+    "surface": "#FFFFFF",
+    "text": "#192923",
+    "secondaryText": "#68766D",
+    "border": "#D9DDD4",
+    "selection": "#DCE7DC",
+    "accent": "#123D31",
+    "success": "#237A45",
+    "warning": "#A86715",
+    "error": "#B34B35"
+  },
+  "dark": {
+    "background": "#15241F",
+    "surface": "#1C3028",
+    "text": "#F5EFDF",
+    "secondaryText": "#A9B9AE",
+    "border": "#354B40",
+    "selection": "#2D493C",
+    "accent": "#A5C9A8",
+    "success": "#83C89B",
+    "warning": "#F2BD73",
+    "error": "#F4A293"
+  },
+  "typography": {
+    "marketing": "Inter Display / Inter",
+    "interface": "SF Pro (system font)",
+    "monospace": "SF Mono (system font)"
+  },
+  "radius": {
+    "control": 8,
+    "card": 12,
+    "window": 16
+  }
+}

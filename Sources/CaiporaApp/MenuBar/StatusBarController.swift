@@ -35,6 +35,7 @@ final class StatusBarController: NSObject {
     private var updateSubscription: AnyCancellable?
     private var visibilitySubscription: AnyCancellable?
     private var healthSubscription: AnyCancellable?
+    private var appearanceObservation: NSKeyValueObservation?
 
     init(model: AppModel, updater: UpdaterManager, onOpenMainWindow: @escaping () -> Void) {
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -63,6 +64,11 @@ final class StatusBarController: NSObject {
             guard let self else { return }
             // `$issues` fires before the new value is stored.
             DispatchQueue.main.async { self.refreshGlyph(paused: self.model.paused) }
+        }
+        // The glyph is drawn in the colour the menu bar gives its own glyphs,
+        // which flips with the system appearance.
+        appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.refreshGlyph(paused: self?.model.paused ?? false) }
         }
         visibilitySubscription = model.$showMenuBarIcon
             .removeDuplicates()
@@ -154,65 +160,89 @@ final class StatusBarController: NSObject {
         popover.performClose(nil)
     }
 
-    /// Menu bar glyph: a crisp vector `leaf.fill` SF Symbol, with a colour dot
-    /// composited in the bottom-right corner (green watching, yellow needs
-    /// attention, red paused) and, when an
-    /// update is available, a larger orange badge with a white ring overlapping
-    /// the top-right corner so it reads at a glance. Always white (not
-    /// template-tinted), per the app's dark menu-bar styling.
+    /// Menu bar glyph: the brand's eye, filled with the colour the menu bar
+    /// gives its own glyphs, with a status dot composited in the bottom-right
+    /// corner (green watching, yellow needs attention) and, when an update is
+    /// available, a larger orange badge with a white ring overlapping the
+    /// top-right corner so it reads at a glance. Paused swaps the eye for the
+    /// brand's paused glyph, which carries a pause sign in that corner, so the
+    /// state is read from the shape and not from colour alone. Not a template
+    /// image, because of the coloured dots.
     private static func glyph(paused: Bool, needsAttention: Bool, updateAvailable: Bool, size: CGFloat = 18) -> NSImage {
+        let template = AppIcons.menuBarGlyph(paused: paused)
         let image = NSImage(size: NSSize(width: size, height: size))
         image.lockFocus()
-        if let leaf = leafGlyph(size: size) {
-            leaf.draw(in: NSRect(x: 0, y: 0, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1)
+        if let eye = eyeGlyph(template: template, size: size) {
+            eye.draw(in: NSRect(x: 0, y: 0, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1)
         } else {
-            NSColor.white.setFill()
+            menuBarTextColor().set()
             NSBezierPath(roundedRect: NSRect(x: 2, y: 2, width: size - 4, height: size - 4), xRadius: 3, yRadius: 3).fill()
         }
         image.unlockFocus()
 
+        // Without the brand glyph there is no pause sign, so the fallback
+        // keeps a red dot for it.
         let dotSize: CGFloat = size / 3
-        let dotImage = dot(color: paused ? .systemRed : (needsAttention ? .systemYellow : .systemGreen), size: dotSize)
-        image.lockFocus()
-        dotImage.draw(at: NSPoint(x: size - dotSize - 1, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+        if !paused || template == nil {
+            let dotImage = dot(color: paused ? .systemRed : (needsAttention ? .systemYellow : .systemGreen), size: dotSize)
+            image.lockFocus()
+            dotImage.draw(at: NSPoint(x: size - dotSize - 1, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+            image.unlockFocus()
+        }
         if updateAvailable {
             let badgeSize: CGFloat = size / 2
             let badgeImage = ringedDot(color: .systemOrange, size: badgeSize)
+            image.lockFocus()
             badgeImage.draw(
                 at: NSPoint(x: size - badgeSize * 0.7, y: size - badgeSize * 0.7),
                 from: .zero, operation: .sourceOver, fraction: 1
             )
+            image.unlockFocus()
         }
+        return image
+    }
+
+    /// `template`, the brand glyph (24 × 20 pt), or without one the `eye.fill`
+    /// system symbol, drawn into a `size` × `size` box as an alpha mask and
+    /// filled with the menu bar's colour, so it stays crisp at any scale and
+    /// Retina factor.
+    private static func eyeGlyph(template: NSImage?, size: CGFloat) -> NSImage? {
+        let glyph: NSImage
+        let rect: NSRect
+        if let template {
+            // Scaled to the box's width.
+            let height = size * 20 / 24
+            rect = NSRect(x: 0, y: (size - height) / 2, width: size, height: height)
+            glyph = template
+        } else {
+            // Rendered smaller than its box so it matches the visual weight
+            // of the system menu bar glyphs around it (which don't fill their box).
+            let config = NSImage.SymbolConfiguration(pointSize: size * 0.78, weight: .regular)
+            guard let symbol = NSImage(systemSymbolName: "eye.fill", accessibilityDescription: "Caipora")?
+                .withSymbolConfiguration(config) else { return nil }
+            let drawSize = symbol.size
+            rect = NSRect(
+                x: (size - drawSize.width) / 2,
+                y: (size - drawSize.height) / 2,
+                width: drawSize.width,
+                height: drawSize.height
+            )
+            glyph = symbol
+        }
+
+        let image = NSImage(size: NSSize(width: size, height: size))
+        image.lockFocus()
+        glyph.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+        menuBarTextColor().set()
+        NSRect(x: 0, y: 0, width: size, height: size).fill(using: .sourceAtop)
         image.unlockFocus()
         return image
     }
 
-    /// White-tinted `leaf.fill` SF Symbol sized to the menu bar. Drawn as a
-    /// template (alpha mask) then filled white, so it stays crisp at any scale
-    /// and Retina factor instead of the old up-scaled raster PNG.
-    private static func leafGlyph(size: CGFloat) -> NSImage? {
-        // Render the leaf smaller than its box so it matches the visual weight
-        // of the system menu bar glyphs around it (which don't fill their box).
-        let glyphPointSize = size * 0.78
-        let config = NSImage.SymbolConfiguration(pointSize: glyphPointSize, weight: .regular)
-        guard let symbol = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: "Caipora")?
-            .withSymbolConfiguration(config) else { return nil }
-        symbol.isTemplate = true
-
-        let drawSize = symbol.size
-        let image = NSImage(size: NSSize(width: size, height: size))
-        image.lockFocus()
-        let rect = NSRect(
-            x: (size - drawSize.width) / 2,
-            y: (size - drawSize.height) / 2,
-            width: drawSize.width,
-            height: drawSize.height
-        )
-        symbol.draw(in: rect)
-        NSColor.white.set()
-        NSRect(x: 0, y: 0, width: size, height: size).fill(using: .sourceAtop)
-        image.unlockFocus()
-        return image
+    /// The colour the menu bar gives its own glyphs, so the eye reads on a
+    /// light bar as well as on a dark one.
+    private static func menuBarTextColor() -> NSColor {
+        NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .black
     }
 
     private static func dot(color: NSColor, size: CGFloat) -> NSImage {
