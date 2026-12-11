@@ -2,30 +2,30 @@
 import PackageDescription
 
 let package = Package(
-    name: "Forel",
+    name: "Caipora",
     platforms: [.macOS(.v26)],
     products: [
-        .library(name: "ForelCore", targets: ["ForelCore"]),
-        .executable(name: "ForelApp", targets: ["ForelApp"]),
+        .library(name: "CaiporaCore", targets: ["CaiporaCore"]),
+        .executable(name: "CaiporaApp", targets: ["CaiporaApp"]),
     ],
     dependencies: [
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", from: "0.9.18"),
     ],
     targets: [
         .target(
-            name: "ForelCore",
+            name: "CaiporaCore",
             dependencies: [
                 .product(name: "ZIPFoundation", package: "ZIPFoundation"),
             ]
         ),
         .executableTarget(
-            name: "ForelApp",
-            dependencies: ["ForelCore"],
+            name: "CaiporaApp",
+            dependencies: ["CaiporaCore"],
             resources: [.copy("Resources")]
         ),
         .testTarget(
-            name: "ForelCoreTests",
-            dependencies: ["ForelCore"]
+            name: "CaiporaCoreTests",
+            dependencies: ["CaiporaCore"]
         ),
     ]
 )

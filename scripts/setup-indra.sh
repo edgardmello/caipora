@@ -1,8 +1,14 @@
 #!/bin/bash
-# Install the local OCR runtime where Forel can find it even from Finder.
+# Install the local OCR runtime where Caipora can find it even from Finder.
 set -euo pipefail
-runtime_dir="${FOREL_INDRA_RUNTIME_DIR:-$HOME/Library/Application Support/Forel/Indra}"
-python_command="${FOREL_INDRA_PYTHON:-}"
+default_runtime_dir="$HOME/Library/Application Support/Caipora/Indra"
+# Reuse an install made by an earlier build instead of downloading the models twice.
+if [ ! -d "$default_runtime_dir" ] && [ -d "$HOME/Library/Application Support/Forel/Indra" ]; then
+  default_runtime_dir="$HOME/Library/Application Support/Forel/Indra"
+fi
+# The FOREL_ names are what earlier builds used; they still count.
+runtime_dir="${CAIPORA_INDRA_RUNTIME_DIR:-${FOREL_INDRA_RUNTIME_DIR:-$default_runtime_dir}}"
+python_command="${CAIPORA_INDRA_PYTHON:-${FOREL_INDRA_PYTHON:-}}"
 if [ -z "$python_command" ]; then
     for candidate in python3.13 python3.12 python3.11 python3.10 python3; do
         if command -v "$candidate" >/dev/null 2>&1; then

@@ -1,10 +1,10 @@
-/* Forel: Portuguese (Brazil). Keys are the English UI text. */
+/* Caipora: Portuguese (Brazil). Keys are the English UI text. */
 
 " and " = " e ";
 " or " = " ou ";
-"A password typed in the URL (user:password@host) is saved in your Keychain when you save the rule, not in Forel's database." = "Uma senha digitada na URL (usuario:senha@host) é guardada nas suas Chaves ao salvar a regra, e não no banco de dados do Forel.";
+"A password typed in the URL (user:password@host) is saved in your Keychain when you save the rule, not in Caipora's database." = "Uma senha digitada na URL (usuario:senha@host) é guardada nas suas Chaves ao salvar a regra, e não no banco de dados do Caipora.";
 "About" = "Sobre";
-"About Forel" = "Sobre o Forel";
+"About Caipora" = "Sobre o Caipora";
 "Accent color" = "Cor de destaque";
 "Action" = "Ação";
 "Action options" = "Opções da ação";
@@ -68,7 +68,7 @@
 "Checking files…" = "Verificando arquivos…";
 "Choose Hazel Export…" = "Escolher Exportação do Hazel…";
 "Choose from the models this service offers" = "Escolher entre os modelos que este serviço oferece";
-"Choose the suggestions to apply, or reply to the AI below to change them. Forel then asks the AI to write the rule with them and shows it before it goes into the editor, ready for you to check and save." = "Escolha as sugestões a aplicar ou responda à IA abaixo para mudá-las. O Forel então pede à IA que escreva a regra com elas e a mostra antes de ir para o editor, pronta para você conferir e salvar.";
+"Choose the suggestions to apply, or reply to the AI below to change them. Caipora then asks the AI to write the rule with them and shows it before it goes into the editor, ready for you to check and save." = "Escolha as sugestões a aplicar ou responda à IA abaixo para mudá-las. O Caipora então pede à IA que escreva a regra com elas e a mostra antes de ir para o editor, pronta para você conferir e salvar.";
 "Choose…" = "Escolher…";
 "Clean file name" = "Limpar nome do arquivo";
 "Clear Action History?" = "Apagar o Histórico de Ações?";
@@ -135,7 +135,7 @@
 "Enable" = "Ativar";
 "Enable All" = "Ativar Todas";
 "Event Log Actions" = "Ações do Registro de Eventos";
-"Every recorded action in every folder is removed, and none of them can be undone from Forel afterwards. Your files are not changed." = "Todas as ações registradas em todas as pastas são removidas, e nenhuma poderá mais ser desfeita pelo Forel. Seus arquivos não mudam.";
+"Every recorded action in every folder is removed, and none of them can be undone from Caipora afterwards. Your files are not changed." = "Todas as ações registradas em todas as pastas são removidas, e nenhuma poderá mais ser desfeita pelo Caipora. Seus arquivos não mudam.";
 "Explain a File…" = "Explicar um Arquivo…";
 "Export Rules…" = "Exportar Regras…";
 "Export…" = "Exportar…";
@@ -159,10 +159,10 @@
 "Folder rescanned" = "Pasta verificada de novo";
 "Folders" = "Pastas";
 "For rules using “is older than”, “is within the last” or “Date last matched”" = "Para regras que usam “é mais antigo que”, “está dentro dos últimos” ou “Data da última combinação”";
-"Forel can import Hazel’s rule export and will flag anything it cannot reproduce exactly for your review." = "O Forel pode importar as regras exportadas do Hazel e marca para sua revisão tudo o que não conseguir reproduzir exatamente.";
-"Forel couldn't read rules from the link. It may have been cut short when it was copied; ask for the link again." = "O Forel não conseguiu ler regras do link. Ele pode ter sido cortado ao ser copiado; peça o link de novo.";
-"Forel is still processing a file event in this watched folder. Try again once it finishes." = "O Forel ainda está processando um arquivo nesta pasta vigiada. Tente de novo quando terminar.";
-"Forel keeps, on this Mac, what you asked for in each Review with AI, the suggestions you applied or turned down, your replies and the rule you saved. New reviews of similar rules send the most relevant of these along, so the AI follows your preferences and reuses what worked." = "O Forel guarda, neste Mac, o que você pediu em cada Revisão com IA, as sugestões que aplicou ou recusou, suas respostas e a regra que salvou. Novas revisões de regras parecidas enviam as mais relevantes junto, para a IA seguir suas preferências e reaproveitar o que funcionou.";
+"Caipora can import Hazel’s rule export and will flag anything it cannot reproduce exactly for your review." = "O Caipora pode importar as regras exportadas do Hazel e marca para sua revisão tudo o que não conseguir reproduzir exatamente.";
+"Caipora couldn't read rules from the link. It may have been cut short when it was copied; ask for the link again." = "O Caipora não conseguiu ler regras do link. Ele pode ter sido cortado ao ser copiado; peça o link de novo.";
+"Caipora is still processing a file event in this watched folder. Try again once it finishes." = "O Caipora ainda está processando um arquivo nesta pasta vigiada. Tente de novo quando terminar.";
+"Caipora keeps, on this Mac, what you asked for in each Review with AI, the suggestions you applied or turned down, your replies and the rule you saved. New reviews of similar rules send the most relevant of these along, so the AI follows your preferences and reuses what worked." = "O Caipora guarda, neste Mac, o que você pediu em cada Revisão com IA, as sugestões que aplicou ou recusou, suas respostas e a regra que salvou. Novas revisões de regras parecidas enviam as mais relevantes junto, para a IA seguir suas preferências e reaproveitar o que funcionou.";
 "Forget Reviews" = "Esquecer Revisões";
 "Forget Reviews…" = "Esquecer Revisões…";
 "Full Disk Access" = "Acesso Total ao Disco";
@@ -192,7 +192,7 @@
 "Import…" = "Importar…";
 "Inbox folder" = "Pasta de entrada";
 "Input" = "Entrada";
-"Items Forel removes from the Trash are deleted permanently and listed in Activity. Forel checks every hour." = "Os itens que o Forel remove do Lixo são apagados para sempre e aparecem em Atividade. O Forel verifica a cada hora.";
+"Items Caipora removes from the Trash are deleted permanently and listed in Activity. Caipora checks every hour." = "Os itens que o Caipora remove do Lixo são apagados para sempre e aparecem em Atividade. O Caipora verifica a cada hora.";
 "Its conditions can't take a wait (“none of these”), so it stays here." = "As condições dela não aceitam uma espera (“nenhuma destas”), então ela fica aqui.";
 "Keep here" = "Manter aqui";
 "Keep history for" = "Guardar histórico por";
@@ -250,9 +250,9 @@
 "Number of items" = "Número de itens";
 "OK" = "OK";
 "Open" = "Abrir";
-"Open Forel" = "Abrir o Forel";
-"Open Forel automatically when you log in" = "Abrir o Forel automaticamente ao iniciar sessão";
-"Open Forel from Finder or Spotlight when it is hidden" = "Abra o Forel pelo Finder ou Spotlight quando ele estiver oculto";
+"Open Caipora" = "Abrir o Caipora";
+"Open Caipora automatically when you log in" = "Abrir o Caipora automaticamente ao iniciar sessão";
+"Open Caipora from Finder or Spotlight when it is hidden" = "Abra o Caipora pelo Finder ou Spotlight quando ele estiver oculto";
 "Open Full Disk Access Settings…" = "Abrir Ajustes de Acesso Total ao Disco…";
 "Open Hazel" = "Abrir o Hazel";
 "Open Login Items Settings…" = "Abrir Ajustes de Itens de Início…";
@@ -342,7 +342,7 @@
 "Shared rules are imported into a watched folder. Add one with + next to Watched Folders, then open the link again." = "Regras compartilhadas são importadas para uma pasta vigiada. Adicione uma com o + ao lado de Pastas Vigiadas e abra o link de novo.";
 "Sharing" = "Compartilhamento";
 "Shell" = "Shell";
-"Shortcuts (Open URLs), Raycast, Alfred and scripts can control Forel with these links:" = "Atalhos (Abrir URLs), Raycast, Alfred e scripts podem controlar o Forel com estes links:";
+"Shortcuts (Open URLs), Raycast, Alfred and scripts can control Caipora with these links:" = "Atalhos (Abrir URLs), Raycast, Alfred e scripts podem controlar o Caipora com estes links:";
 "Show" = "Mostrar";
 "Show Rule" = "Mostrar Regra";
 "Show in Activity" = "Mostrar em Atividade";
@@ -371,14 +371,14 @@
 "Tags" = "Etiquetas";
 "Test" = "Testar";
 "Test results" = "Resultado do teste";
-"The events seen since Forel opened are removed from this list. Action History and undo are not affected." = "Os eventos vistos desde que o Forel abriu são removidos desta lista. O Histórico de Ações e o desfazer não são afetados.";
-"The link opened Forel but doesn't contain any rules." = "O link abriu o Forel, mas não contém nenhuma regra.";
+"The events seen since Caipora opened are removed from this list. Action History and undo are not affected." = "Os eventos vistos desde que o Caipora abriu são removidos desta lista. O Histórico de Ações e o desfazer não são afetados.";
+"The link opened Caipora but doesn't contain any rules." = "O link abriu o Caipora, mas não contém nenhuma regra.";
 "The new version runs a script, deletes files or uploads them. Test it before turning the rule on." = "A nova versão roda um script, apaga arquivos ou faz upload deles. Teste antes de ativar a regra.";
 "The rules are already in this order." = "As regras já estão nesta ordem.";
 "The rules are removed from this folder. Their past activity stays in Activity." = "As regras são removidas desta pasta. A atividade passada delas fica em Atividade.";
 "This can take up to a minute." = "Isso pode levar até um minuto.";
 "This folder has no rules yet." = "Esta pasta ainda não tem regras.";
-"This link doesn't contain Forel rules" = "Este link não contém regras do Forel";
+"This link doesn't contain Caipora rules" = "Este link não contém regras do Caipora";
 "This rule only gets what's left. Move it above, or narrow the other rule's conditions." = "Esta regra só recebe o que sobra. Mova-a para cima ou restrinja as condições da outra regra.";
 "Time of day" = "Hora do dia";
 "Times matched" = "Vezes que combinou";
@@ -390,7 +390,7 @@
 "Turn off" = "Desativar";
 "Uncompress" = "Descompactar";
 "Undo" = "Desfazer";
-"Unknown Forel link" = "Link do Forel desconhecido";
+"Unknown Caipora link" = "Link do Caipora desconhecido";
 "Update available" = "Atualização disponível";
 "Updates" = "Atualizações";
 "Upload" = "Upload";
@@ -456,7 +456,7 @@
 "%lld day%@" = "%1$lld dia%2$@";
 "Clear %lld Recorded Action%@" = "Apagar %1$lld Registro%2$@ do Histórico";
 "Undo Batch (%lld)" = "Desfazer Lote (%lld)";
-"Shows the last %@ events since Forel opened. Nothing here is saved to disk." = "Mostra os últimos %@ eventos desde que o Forel foi aberto. Nada aqui é salvo no disco.";
+"Shows the last %@ events since Caipora opened. Nothing here is saved to disk." = "Mostra os últimos %@ eventos desde que o Caipora foi aberto. Nada aqui é salvo no disco.";
 "Describe what the script should do, and %@ writes it" = "Descreva o que o script deve fazer, e o(a) %@ o escreve";
 "Asking %@…" = "Consultando %@…";
 "Forget %lld remembered review%@?" = "Esquecer %1$lld análise%2$@ memorizada%2$@?";
@@ -497,19 +497,19 @@
 "Moved “%@” to %@" = "“%1$@” movida para %2$@";
 "Imported %lld rule%@, turned off — try a Dry Run before enabling" = "%1$lld regra%2$@ importada%2$@ e desativada%2$@, faça uma Simulação antes de ativar";
 "Copied a link to “%@”" = "Link para “%@” copiado";
-"Forel doesn't understand “%@”. Settings → Automation lists the links it supports." = "O Forel não entende “%@”. Ajustes → Automação lista os links compatíveis.";
-"“%@” isn't one of Forel's watched folders. Add it in the sidebar first, or check the path in the link." = "“%@” não é uma das pastas vigiadas do Forel. Adicione-a primeiro na barra lateral ou confira o caminho no link.";
+"Caipora doesn't understand “%@”. Settings → Automation lists the links it supports." = "O Caipora não entende “%@”. Ajustes → Automação lista os links compatíveis.";
+"“%@” isn't one of Caipora's watched folders. Add it in the sidebar first, or check the path in the link." = "“%@” não é uma das pastas vigiadas do Caipora. Adicione-a primeiro na barra lateral ou confira o caminho no link.";
 "No rule is named “%@”. Check the rule's name in the link — it has to match exactly, apart from capitalization." = "Nenhuma regra se chama “%@”. Confira o nome da regra no link: ele precisa ser idêntico, exceto por maiúsculas e minúsculas.";
-"“%@” isn't inside any folder Forel watches, so no rule looks at it. Add its folder under Watched Folders first." = "“%@” não está em nenhuma pasta vigiada pelo Forel, então nenhuma regra a examina. Adicione a pasta dela em Pastas Vigiadas primeiro.";
+"“%@” isn't inside any folder Caipora watches, so no rule looks at it. Add its folder under Watched Folders first." = "“%@” não está em nenhuma pasta vigiada pelo Caipora, então nenhuma regra a examina. Adicione a pasta dela em Pastas Vigiadas primeiro.";
 "%lld items scanned, %@ would be changed" = "%1$lld itens verificados, %2$@ seriam alterados";
-"macOS refused the change: %@. You can try again, or review Forel under Login Items & Extensions in System Settings." = "O macOS recusou a alteração: %@. Você pode tentar de novo ou revisar o Forel em Itens de Início e Extensões, nos Ajustes do Sistema.";
+"macOS refused the change: %@. You can try again, or review Caipora under Login Items & Extensions in System Settings." = "O macOS recusou a alteração: %@. Você pode tentar de novo ou revisar o Caipora em Itens de Início e Extensões, nos Ajustes do Sistema.";
 "Every %lld hours" = "A cada %lld horas";
 "Every %lld minutes" = "A cada %lld minutos";
 "%lld items scanned · %@ waiting" = "%1$lld itens verificados · %2$@ aguardando";
 "%lld items scanned · %@ matched" = "%1$lld itens verificados · %2$@ combinaram";
 "Coming Up in the Next %lld Hours" = "Próximas %lld Horas";
 "How the rules in %@ work together" = "Como as regras em %@ funcionam em conjunto";
-"Forel checks waiting files every %lld minutes." = "O Forel verifica os arquivos em espera a cada %lld minutos.";
+"Caipora checks waiting files every %lld minutes." = "O Caipora verifica os arquivos em espera a cada %lld minutos.";
 "The scope, conditions and actions of “%@”, as it is in the editor now" = "O escopo, as condições e as ações de “%@”, como estão agora no editor";
 "%@ rewrote “%@” with %lld suggestion%@" = "%1$@ reescreveu “%2$@” com %3$lld sugestão(ões)";
 "%@ checks “%@” and suggests improvements" = "%1$@ analisa “%2$@” e sugere melhorias";
@@ -549,8 +549,8 @@
 "Watching folders — rules run automatically" = "Vigiando pastas: as regras rodam automaticamente";
 "Would run" = "Rodaria";
 "No files match the rules that are on. %lld rule(s) in this folder are off and weren't checked — turn them on to include them." = "Nenhum arquivo combina com as regras ativas. %lld regra(s) desta pasta estão desativadas e não foram verificadas. Ative-as para incluí-las.";
-"Forel %@ needs macOS %@ or later. This Mac runs macOS %@, so Forel stays on the version you have." = "O Forel %@ precisa do macOS %@ ou posterior. Este Mac usa o macOS %@, então o Forel permanece na versão atual.";
-"Forel couldn't check whether version %@ can run on this Mac. Try again later." = "O Forel não conseguiu verificar se a versão %@ roda neste Mac. Tente novamente mais tarde.";
+"Caipora %@ needs macOS %@ or later. This Mac runs macOS %@, so Caipora stays on the version you have." = "O Caipora %@ precisa do macOS %@ ou posterior. Este Mac usa o macOS %@, então o Caipora permanece na versão atual.";
+"Caipora couldn't check whether version %@ can run on this Mac. Try again later." = "O Caipora não conseguiu verificar se a versão %@ roda neste Mac. Tente novamente mais tarde.";
 "Add Folder…" = "Adicionar Pasta…";
 "New Rule (⌘N)" = "Nova Regra (⌘N)";
 "Rules here only run when you choose Run Now." = "As regras desta pasta só rodam quando você escolhe Executar Agora.";

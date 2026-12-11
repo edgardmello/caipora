@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Forel are documented here. Format loosely follows
+All notable changes to Caipora are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
@@ -11,10 +11,11 @@ All notable changes to Forel are documented here. Format loosely follows
 
 ### Changed
 
-- Forel now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
-- Forel now requires macOS 26 Tahoe or later.
-- Forel's interface now uses the macOS fonts and colours throughout, so it follows the system appearance, accent colour and Increase Contrast setting. The accent colour setting defaults to System; the eight presets remain available.
-- The main window now has a native macOS sidebar and toolbar. Activity and the watched folders live in the sidebar — drag to reorder, right-click to turn watching on or off, show in Finder or remove, and Add Folder… sits at the end of the list — while a folder's actions (New Rule, Run Now, Dry Run, Organize, Import/Export) and the rule filter are in the window toolbar. The window title shows the selected folder, Forel reopens on the folder you last selected, and View ▸ Show Sidebar (⌃⌘S) hides the sidebar.
+- The app is renamed to Caipora (it was Forel). An installed Forel updates to it as usual, and the first launch takes over its rules, history, settings and saved AI keys. macOS asks once more for folder access and Full Disk Access, and may ask you to allow Caipora under Login Items & Extensions. Existing `forel://` links, `.forelrules` files and `$FOREL_*` script variables keep working.
+- Caipora now checks whether a new version can run on this Mac before offering it to install, so a release that needs a newer macOS never replaces the version you have. Settings says so when you choose Check Now.
+- Caipora now requires macOS 26 Tahoe or later.
+- Caipora's interface now uses the macOS fonts and colours throughout, so it follows the system appearance, accent colour and Increase Contrast setting. The accent colour setting defaults to System; the eight presets remain available.
+- The main window now has a native macOS sidebar and toolbar. Activity and the watched folders live in the sidebar — drag to reorder, right-click to turn watching on or off, show in Finder or remove, and Add Folder… sits at the end of the list — while a folder's actions (New Rule, Run Now, Dry Run, Organize, Import/Export) and the rule filter are in the window toolbar. The window title shows the selected folder, Caipora reopens on the folder you last selected, and View ▸ Show Sidebar (⌃⌘S) hides the sidebar.
 - New Rule has a keyboard shortcut (⌘N), and a folder whose watching is turned off is dimmed in the sidebar and says so above its rules, with a button to turn it back on.
 - A folder's rules are now a native macOS table in execution order — On, #, Name, If, Then, Runs — with an inspector on the right (toolbar button or ⌥⌘I) showing the selected rule's conditions, actions, scope and recent results. Double-click a rule, press Return or ⌘O to edit it; select several with ⌘ or ⇧ to enable, disable, duplicate or delete them together from the Actions menu or by right-clicking; Move Up and Move Down (⌃⌘↑ / ⌃⌘↓) change the execution order. The rule cards, the list/table switch and Select mode are gone.
 - Activity is a native list. Action History groups what the rules did by run — Undo in each row, Undo Batch in a group's header when several of its actions can be undone together — and the Event Log lists what the watcher saw. The Action History / Event Log switch, the folder filter and Explain a File… and Clear History… are in the window toolbar, the filter is the toolbar search field and the window subtitle shows how many actions are recorded. Right-click an action to undo it, show the file in Finder or copy its path.

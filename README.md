@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/forel-icon.png" alt="Forel" width="120" />
+<img src="assets/caipora-icon.png" alt="Caipora" width="120" />
 
-# Forel
+# Caipora
 
 **The Hazel alternative for macOS. Open source and privacy-focused.**
 
@@ -12,28 +12,30 @@
 
 <br/>
 
-<img src="assets/app-screen-new-1.png" alt="Forel — main view" width="49%" /> <img src="assets/app-screen-new-2.png" alt="Forel — rule editor" width="49%" />
+<img src="assets/app-screen-new-1.png" alt="Caipora — main view" width="49%" /> <img src="assets/app-screen-new-2.png" alt="Caipora — rule editor" width="49%" />
 
 </div>
 
 
 > **Open source, 100% on-device**
 
-**Download:** the latest `.dmg` from [Releases](https://github.com/edgardmello/forel/releases).
+**Download:** the latest `.dmg` from [Releases](https://github.com/edgardmello/caipora/releases).
 
 This project started as a fork of [Forel by lab421](https://github.com/lab421/forel) and is now developed independently. It doesn't track, update from, or share data with the original project.
 
-## Why Forel
+*Caipora* — from Tupi *ka'a* (forest) + *pora* (dweller) — is the guardian of the forest in Brazilian folklore.
 
-Forel is an open-source, community-driven take on folder automation for macOS.
+## Why Caipora
 
-Define rules once watch folders, match files, and move, rename, tag, or label them automatically then let Forel run quietly in your menu bar.
+Caipora is an open-source, community-driven take on folder automation for macOS.
+
+Define rules once watch folders, match files, and move, rename, tag, or label them automatically then let Caipora run quietly in your menu bar.
 
 ---
 
-## What Forel does
+## What Caipora does
 
-Forel watches your folders and organizes your files automatically based on rules you define — by filename, extension, kind, size, date, tags, color label, or file contents. On-device OCR lets you match text in images and scanned PDFs, too.
+Caipora watches your folders and organizes your files automatically based on rules you define — by filename, extension, kind, size, date, tags, color label, or file contents. On-device OCR lets you match text in images and scanned PDFs, too.
 
 ```
 Downloads/
@@ -43,9 +45,9 @@ Downloads/
 └── bank_statement_march.pdf   →  Finance/2026/
 ```
 
-Set up a rule once. Forel handles the rest — even when the window is closed.
+Set up a rule once. Caipora handles the rest — even when the window is closed.
 
-File matching and processing happen **locally on your Mac**. Forel does not upload your files to a processing service. Your configured destinations and scripts determine where files go, including network volumes.
+File matching and processing happen **locally on your Mac**. Caipora does not upload your files to a processing service. Your configured destinations and scripts determine where files go, including network volumes.
 
 ---
 
@@ -66,7 +68,7 @@ File matching and processing happen **locally on your Mac**. Forel does not uplo
 - **Folder watching** — Monitor any number of folders in real time with native macOS FSEvents.
 - **Dry Run & Run Now** — Preview matching files and planned actions without changing files, then run rules manually on existing files when ready.
 - **History & Undo** — Review action results and undo supported actions when it is safe to do so.
-- **Menu bar app** — Forel lives in your menu bar. Toggle individual rules on/off without opening the main window.
+- **Menu bar app** — Caipora lives in your menu bar. Toggle individual rules on/off without opening the main window.
 - **Actions** — Move, copy, rename, tag, trash, delete, or run a custom script.
 - **SQLite persistence** — Rules, folders, and history are stored locally in a bundled SQLite database.
 
@@ -76,15 +78,15 @@ File matching and processing happen **locally on your Mac**. Forel does not uplo
 
 ### Manual
 
-Download the latest release `.dmg` from the [Releases](https://github.com/edgardmello/forel/releases) page, open it, and drag Forel to your Applications folder.
+Download the latest release `.dmg` from the [Releases](https://github.com/edgardmello/caipora/releases) page, open it, and drag Caipora to your Applications folder.
 
 ### Build from source
 
 **Prerequisites:** [Swift 6](https://www.swift.org) · macOS 26 Tahoe or later
 
 ```bash
-git clone https://github.com/edgardmello/forel.git
-cd forel
+git clone https://github.com/edgardmello/caipora.git
+cd caipora
 swift build
 swift test
 ```
@@ -111,10 +113,10 @@ folders again after each rebuild or reinstall. Run this once:
 ./build.sh signing-setup
 ```
 
-It creates a free, self-signed "Forel Local Signing" certificate in your login
+It creates a free, self-signed "Caipora Local Signing" certificate in your login
 keychain; `dev` and `package` then sign with it automatically. Install the new
-build, then turn on Forel in **System Settings → Privacy & Security → Full Disk
-Access** (Settings → Permissions in Forel links there). From then on macOS
+build, then turn on Caipora in **System Settings → Privacy & Security → Full Disk
+Access** (Settings → Permissions in Caipora links there). From then on macOS
 doesn't ask for Desktop, Documents, Downloads or external drives again.
 
 To package a DMG, run `./build.sh` with no arguments: it asks what to build,
@@ -127,7 +129,7 @@ prints the equivalent one-line command. `./build.sh --help` lists all options.
 
 ## Quick Start
 
-1. Launch Forel — the icon appears in your **menu bar**.
+1. Launch Caipora — the icon appears in your **menu bar**.
 2. Open the main window from the menu bar icon.
 3. Click **+** next to **Watched Folders** to add a folder, then select it in the sidebar.
 4. Click **New Rule** and define your conditions — by name, extension, kind, size, date, tags, color label, or file contents.
@@ -140,29 +142,29 @@ prints the equivalent one-line command. `./build.sh --help` lists all options.
 Add a watched folder and create an enabled rule with a **Kind → is → File** condition. Choose **Run script** and paste this Bash command:
 
 ```bash
-file="$FOREL_FILE"; dir="${file%/*}"; name="${file##*/}"; new_name=$(printf '%s' "$name" | LC_ALL=C tr '[:upper:] ' '[:lower:]_'); target="$dir/$new_name"; if [ "$file" != "$target" ]; then if { [ -e "$target" ] || [ -L "$target" ]; } && ! [ "$file" -ef "$target" ]; then printf 'Cannot rename: destination exists: %s\n' "$target" >&2; exit 1; fi; mv "$file" "$target"; fi
+file="$CAIPORA_FILE"; dir="${file%/*}"; name="${file##*/}"; new_name=$(printf '%s' "$name" | LC_ALL=C tr '[:upper:] ' '[:lower:]_'); target="$dir/$new_name"; if [ "$file" != "$target" ]; then if { [ -e "$target" ] || [ -L "$target" ]; } && ! [ "$file" -ef "$target" ]; then printf 'Cannot rename: destination exists: %s\n' "$target" >&2; exit 1; fi; mv "$file" "$target"; fi
 ```
 
 For example, `My Report.PDF` becomes `my_report.pdf`. This example lowercases ASCII letters (including the extension), replaces each space with an underscore, and leaves the parent folder unchanged. It refuses to replace a different existing file and supports changes to letter case on a case-insensitive Mac volume. Already-normalized names are left alone.
 
-Forel runs `/bin/bash -c` **once per matching file**, with its **full path** in the `FOREL_FILE` environment variable. Always quote `"$FOREL_FILE"` to handle spaces and shell characters. No filenames are passed as positional arguments, and the script's working directory is not set to the watched folder. Do not use `for f in *`: Forel already iterates over matching files.
+Caipora runs `/bin/bash -c` **once per matching file**, with its **full path** in the `CAIPORA_FILE` environment variable. Always quote `"$CAIPORA_FILE"` to handle spaces and shell characters. No filenames are passed as positional arguments, and the script's working directory is not set to the watched folder. Do not use `for f in *`: Caipora already iterates over matching files.
 
-Use **Dry Run** to check which files match, then **Run Now** to rename existing files. With **Watching** on, the same script runs automatically for arriving files. Dry Run does not execute scripts or predict their resulting names. Script actions cannot be undone by Forel, and Forel cannot track a path changed by a script, so keep this rename script as the last action in the rule. The native **Rename** action supports previews and Undo; its **Clean file name** option produces hyphens instead of underscores.
+Use **Dry Run** to check which files match, then **Run Now** to rename existing files. With **Watching** on, the same script runs automatically for arriving files. Dry Run does not execute scripts or predict their resulting names. Script actions cannot be undone by Caipora, and Caipora cannot track a path changed by a script, so keep this rename script as the last action in the rule. The native **Rename** action supports previews and Undo; its **Clean file name** option produces hyphens instead of underscores.
 
 ---
 
 ## Architecture
 
-Forel is built as a native Swift macOS app:
+Caipora is built as a native Swift macOS app:
 
 ```
-forel/
+caipora/
 ├── Package.swift              # Swift Package Manager manifest
 ├── Sources/
-│   ├── ForelApp/              # SwiftUI app, menu bar, settings, editor, views
-│   └── ForelCore/             # Rule engine, watcher, SQLite persistence, models
+│   ├── CaiporaApp/              # SwiftUI app, menu bar, settings, editor, views
+│   └── CaiporaCore/             # Rule engine, watcher, SQLite persistence, models
 ├── Tests/
-│   └── ForelCoreTests/        # Core engine and persistence tests
+│   └── CaiporaCoreTests/        # Core engine and persistence tests
 ```
 
 **Key technology choices:**
@@ -271,7 +273,7 @@ File path
 | Images (OCR) | `.png` `.jpg` `.jpeg` `.heic` `.tiff` `.tif` `.webp` `.gif` `.bmp` `.jp2` `.psd` | 25 MB / 12000 px / 20 frames |
 | Spotlight fallback | `.xls` `.ppt` `.epub` | `contains` only |
 
-Without any setup, Forel reads scans and images with Apple's on-device Vision OCR.
+Without any setup, Caipora reads scans and images with Apple's on-device Vision OCR.
 For better results on scanned and mixed PDFs, install the optional local
 [Indra OCR](https://github.com/datalab-to/indra) runtime once from the source
 folder (Python 3.10 or newer is required):
@@ -281,11 +283,13 @@ folder (Python 3.10 or newer is required):
 ```
 
 The script installs `indra-ocr==1.1.2` in
-`~/Library/Application Support/Forel/Indra` and downloads its models (about 76 MB).
-Set `FOREL_INDRA_PYTHON` to a Python executable to choose the interpreter.
-After setup, documents stay on this Mac and inference works offline. Forel also
+`~/Library/Application Support/Caipora/Indra` and downloads its models (about 76 MB).
+An install made by an earlier build, in `~/Library/Application Support/Forel/Indra`,
+keeps being used.
+Set `CAIPORA_INDRA_PYTHON` to a Python executable to choose the interpreter.
+After setup, documents stay on this Mac and inference works offline. Caipora also
 finds `indra-ocr` in Homebrew, `~/.local/bin`, or its inherited PATH;
-`FOREL_INDRA_EXECUTABLE` can select an absolute executable path when launching
+`CAIPORA_INDRA_EXECUTABLE` can select an absolute executable path when launching
 from a terminal. Once Indra is installed, a timeout, unreadable pages, or OCR limits
 produce no content match, including for negative operators, with an explanation
 in Dry Run. Successful OCR results are reused until the file changes.
@@ -302,18 +306,18 @@ Indra's code and model weights have separate licenses; see the project's
 > **Apple iWork** files are read from the preview the app saves inside the
 > document; one saved without a preview falls back to Spotlight.
 >
-> The **Spotlight fallback** is used for formats Forel can't read directly. It
+> The **Spotlight fallback** is used for formats Caipora can't read directly. It
 > relies on macOS having already indexed the file and can only answer the
 > `contains` operator (not `is`, `starts with`, regex, …). When a file isn't
 > indexed, it simply doesn't match.
 
 ## Contributing
 
-Forel is in early development and contributions are very welcome.
+Caipora is in early development and contributions are very welcome.
 
 ```bash
-git clone https://github.com/edgardmello/forel.git
-cd forel
+git clone https://github.com/edgardmello/caipora.git
+cd caipora
 swift build
 swift test
 ```
@@ -326,7 +330,7 @@ Please read the repository guidelines before submitting. Bug reports, feature re
 
 The source code is licensed under **GPL-3.0-or-later** — see [LICENSE](LICENSE). Original code copyright © 2026 lab421; changes in this repository copyright © 2026 Edgard Mello, under the same license. That license covers the source code only.
 
-The **Forel** name, logo, and look are **not** covered by the GPL and are protected separately — see [TRADEMARKS.md](TRADEMARKS.md).
+The **Caipora** name, logo, and look are **not** covered by the GPL and are protected separately — see [TRADEMARKS.md](TRADEMARKS.md).
 
 ---
 
