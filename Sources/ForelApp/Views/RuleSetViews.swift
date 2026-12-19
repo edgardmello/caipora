@@ -107,7 +107,7 @@ enum RuleSetSummary {
 /// Opens the set editor.
 struct RuleSetEditorRequest: Identifiable {
     let id = UUID()
-    var set: RuleSet
+    var `set`: RuleSet
     var isNew: Bool
     var folderIds: Set<String>
     /// Rules that go into a new set.
@@ -117,7 +117,7 @@ struct RuleSetEditorRequest: Identifiable {
 /// Name, gate, what happens after the set, and the folders it is in.
 struct RuleSetEditorView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var set: RuleSet
+    @State private var `set`: RuleSet
     @State private var folderIds: Set<String>
     @State private var saveFailure: String?
     private let request: RuleSetEditorRequest

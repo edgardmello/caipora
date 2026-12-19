@@ -72,7 +72,7 @@ public struct RuleSetContext: Equatable, Sendable {
 
 /// A set as it sits in one folder.
 public struct RuleSetLink: Equatable, Sendable, Identifiable {
-    public var set: RuleSet
+    public var `set`: RuleSet
     public var folderId: String
     public var priority: Int64
     /// Off only here; the set stays on in its other folders.
@@ -80,11 +80,11 @@ public struct RuleSetLink: Equatable, Sendable, Identifiable {
     /// Every folder the set is in, this one included.
     public var folderIds: [String]
 
-    public var id: String { set.id }
+    public var id: String { self.set.id }
     /// Whether its rules run in this folder.
-    public var isActive: Bool { set.enabled && enabled }
+    public var isActive: Bool { self.set.enabled && enabled }
 
-    public init(set: RuleSet, folderId: String, priority: Int64, enabled: Bool, folderIds: [String]) {
+    public init(`set`: RuleSet, folderId: String, priority: Int64, enabled: Bool, folderIds: [String]) {
         self.set = set
         self.folderId = folderId
         self.priority = priority
