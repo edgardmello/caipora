@@ -1,0 +1,335 @@
+// Caipora - A native macOS file-automation app
+// Copyright (C) 2026  Lab421
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+import AppKit
+import Foundation
+import CaiporaCore
+
+/// Checks GitHub Releases for a newer tagged version and installs it in
+/// place: downloads the matching .dmg, then hands off to a detached helper
+/// script that waits for this process to quit, mounts the image, swaps the
+/// app bundle (with a backup it restores on failure), and relaunches.
+/// Before offering a release it reads the release's `release.json` to make
+/// sure this Mac's macOS is new enough for it (see `SystemRequirement`).
+/// Caipora ships ad-hoc signed (no Apple Developer ID, no notarization, no
+/// EdDSA update signature like Sparkle uses), so the only trust boundary
+/// here is HTTPS to this project's own GitHub Releases API (`AppIdentity.repository`) —
+/// there is no cryptographic proof the downloaded binary came from this
+/// project's maintainer.
+@MainActor
+final class UpdaterManager: ObservableObject {
+    /// A newer release exists but isn't offered on this Mac. Kept after a
+    /// manual "Check Now" so Settings can explain why; the automatic
+    /// checks stay quiet about it (nothing the user can do here and now).
+    struct BlockedUpdate: Equatable {
+        enum Reason: Equatable {
+            /// The release needs a newer macOS than this Mac runs.
+            case needsNewerSystem(minimum: String)
+            /// The release publishes a requirement that couldn't be read.
+            case unknownRequirement
+        }
+
+        let version: String
+        let reason: Reason
+    }
+
+    private struct GitHubRelease: Decodable {
+        struct Asset: Decodable {
+            let name: String
+            let browserDownloadURL: URL
+
+            enum CodingKeys: String, CodingKey {
+                case name
+                case browserDownloadURL = "browser_download_url"
+            }
+        }
+
+        let tagName: String
+        let htmlUrl: URL
+        let assets: [Asset]
+        let draft: Bool
+        let prerelease: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case tagName = "tag_name"
+            case htmlUrl = "html_url"
+            case assets
+            case draft
+            case prerelease
+        }
+    }
+
+    private static let repo = AppIdentity.repository
+    private static let checkInterval: TimeInterval = 12 * 60 * 60
+    private static let settingKey = "auto_update_checks"
+
+    private static var architecture: String {
+        #if arch(arm64)
+        return "arm64"
+        #else
+        return "x86_64"
+        #endif
+    }
+
+    @Published private(set) var updateAvailable = false
+    @Published private(set) var latestVersion: String?
+    @Published private(set) var releaseURL: URL?
+    @Published private(set) var isChecking = false
+    @Published private(set) var isInstalling = false
+    @Published private(set) var installError: String?
+    @Published private(set) var blockedUpdate: BlockedUpdate?
+
+    private let db: Database
+    private var timer: Timer?
+    private var pendingAssetURL: URL?
+
+    init(db: Database) {
+        self.db = db
+        let stored = try? db.getSetting(Self.settingKey)
+        autoCheck = stored.map { $0 != "0" } ?? true
+        if autoCheck && canCheckForUpdates {
+            scheduleAutomaticChecks()
+            checkForUpdates()
+        }
+    }
+
+    private var autoCheck: Bool
+
+    var automaticallyChecksForUpdates: Bool {
+        get { autoCheck }
+        set {
+            guard newValue != autoCheck else { return }
+            autoCheck = newValue
+            try? db.setSetting(Self.settingKey, newValue ? "1" : "0")
+            if newValue && canCheckForUpdates {
+                scheduleAutomaticChecks()
+                checkForUpdates()
+            } else {
+                timer?.invalidate()
+                timer = nil
+            }
+        }
+    }
+
+    /// Only packaged releases using their normal data directory can self-update.
+    var canCheckForUpdates: Bool {
+        Bundle.main.bundleURL.pathExtension == "app" && !AppInfo.isLocalBuild && !AppModel.usesIsolatedDataDirectory
+    }
+
+    /// `userInitiated` is the Settings pane's "Check Now". A newer release
+    /// this Mac can't run is reported there (`blockedUpdate`) and only there;
+    /// the scheduled checks just skip it.
+    func checkForUpdates(userInitiated: Bool = false) {
+        guard canCheckForUpdates else { return }
+        guard !isChecking else { return }
+        isChecking = true
+        Task {
+            defer { isChecking = false }
+            guard let (release, asset) = await Self.fetchLatestRelease() else { return }
+            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+            let latest = Self.version(of: release)
+            guard Self.isNewer(latest, than: current) else {
+                if userInitiated { blockedUpdate = nil }
+                return
+            }
+
+            // Never offer a release this Mac can't launch: installing it
+            // would replace a working app with one macOS refuses to open.
+            switch await Self.systemRequirement(for: release) {
+            case .supported:
+                break
+            case .needsNewerSystem(let minimum):
+                if userInitiated {
+                    blockedUpdate = BlockedUpdate(version: latest, reason: .needsNewerSystem(minimum: minimum))
+                }
+                return
+            case .unknown:
+                if userInitiated {
+                    blockedUpdate = BlockedUpdate(version: latest, reason: .unknownRequirement)
+                }
+                return
+            }
+
+            blockedUpdate = nil
+            updateAvailable = true
+            latestVersion = latest
+            releaseURL = release.htmlUrl
+            pendingAssetURL = asset.browserDownloadURL
+        }
+    }
+
+    func openReleasePage() {
+        guard let releaseURL else { return }
+        NSWorkspace.shared.open(releaseURL)
+    }
+
+    /// Downloads the matching .dmg, then hands off to a detached shell
+    /// helper that waits for this process to quit before swapping the app
+    /// bundle, so the install never touches files this process still has
+    /// open. Falls back to opening the release page if anything about the
+    /// automatic path isn't available (no matching asset, not running from
+    /// a packaged .app, install failure).
+    func installUpdate() {
+        guard canCheckForUpdates, !isInstalling else { return }
+        let appURL = Bundle.main.bundleURL
+        guard appURL.pathExtension == "app", let assetURL = pendingAssetURL else {
+            openReleasePage()
+            return
+        }
+        isInstalling = true
+        installError = nil
+        Task {
+            do {
+                let dmgURL = try await Self.download(assetURL)
+                try Self.launchInstallerAndQuit(dmgURL: dmgURL, appURL: appURL)
+            } catch {
+                isInstalling = false
+                installError = "\(error)"
+                openReleasePage()
+            }
+        }
+    }
+
+    private func scheduleAutomaticChecks() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: Self.checkInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkForUpdates() }
+        }
+    }
+
+    /// Fetches the actual highest-versioned release rather than trusting
+    /// GitHub's `/releases/latest`, whose "latest" flag is set at publish
+    /// time and can lag behind (e.g. a beta published after an alpha that
+    /// never got re-flagged as latest) — comparing every release ourselves
+    /// can't go stale that way.
+    private static func fetchLatestRelease() async -> (GitHubRelease, GitHubRelease.Asset)? {
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=20") else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let releases = try? JSONDecoder().decode([GitHubRelease].self, from: data) else { return nil }
+        return releases
+            .filter { !$0.draft && !$0.prerelease }
+            .compactMap { release in preferredDownloadAsset(for: release).map { (release, $0) } }
+            .max { lhs, rhs in compareVersions(version(of: lhs.0), version(of: rhs.0)) == .orderedAscending }
+    }
+
+    private static func version(of release: GitHubRelease) -> String {
+        release.tagName.hasPrefix("v") ? String(release.tagName.dropFirst()) : release.tagName
+    }
+
+    private static func preferredDownloadAsset(for release: GitHubRelease) -> GitHubRelease.Asset? {
+        guard let name = AppIdentity.preferredUpdateDiskImage(in: release.assets.map(\.name), tag: release.tagName,
+                                                               architecture: architecture) else { return nil }
+        return release.assets.first { $0.name == name }
+    }
+
+    /// A release without `release.json` predates the file and runs wherever
+    /// it always did; one that has it is judged by its contents. The file is
+    /// a few hundred bytes, fetched only when a newer release was found, so
+    /// the steady state costs no extra request.
+    private static func systemRequirement(for release: GitHubRelease) async -> SystemRequirement.Verdict {
+        guard let file = release.assets.first(where: { $0.name == SystemRequirement.releaseFileName }) else {
+            return .supported
+        }
+        let download = try? await URLSession.shared.data(from: file.browserDownloadURL)
+        return SystemRequirement.verdict(
+            systemVersion: ProcessInfo.processInfo.operatingSystemVersion,
+            releaseFile: download?.0
+        )
+    }
+
+    static func isNewer(_ candidate: String, than current: String) -> Bool {
+        ReleaseVersion.isNewer(candidate, than: current)
+    }
+
+    static func compareVersions(_ lhs: String, _ rhs: String) -> ComparisonResult {
+        ReleaseVersion.compare(lhs, rhs)
+    }
+
+    private static func download(_ assetURL: URL) async throws -> URL {
+        let (tempLocation, _) = try await URLSession.shared.download(from: assetURL)
+        let dmgURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".dmg")
+        try? FileManager.default.removeItem(at: dmgURL)
+        try FileManager.default.moveItem(at: tempLocation, to: dmgURL)
+        return dmgURL
+    }
+
+    /// Writes the swap helper to a temp script, spawns it detached from this
+    /// process, then quits — the script does the actual mount/swap/relaunch
+    /// once it sees this process' PID has exited, so nothing ever touches
+    /// the app bundle while it's still running. No codesign/spctl check
+    /// here (unlike a Developer-ID-signed app would do): an ad-hoc identity
+    /// has no stable team ID to verify against, so that step would be
+    /// theater, not a real trust boundary.
+    private static func launchInstallerAndQuit(dmgURL: URL, appURL: URL) throws {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let script = """
+        #!/bin/sh
+        APP="$1"; DMG="$2"; PID="$3"
+        SCRIPT="$0"
+        while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done
+        MNT="$(/usr/bin/mktemp -d)" || { /usr/bin/open "$APP"; /bin/rm -f "$SCRIPT"; exit 1; }
+        if ! /usr/bin/hdiutil attach "$DMG" -nobrowse -quiet -mountpoint "$MNT"; then
+            /bin/rmdir "$MNT" 2>/dev/null
+            /bin/rm -f "$DMG" "$SCRIPT"
+            /usr/bin/open "$APP"
+            exit 1
+        fi
+        SRC="$(/usr/bin/find "$MNT" -maxdepth 1 -name '*.app' -print -quit)"
+        LAUNCH="$APP"
+        if [ -n "$SRC" ]; then
+            DEST="$(/usr/bin/dirname "$APP")/$(/usr/bin/basename "$SRC")"
+            STAGE="$DEST.update-new"
+            /bin/rm -rf "$STAGE"
+            if /usr/bin/ditto "$SRC" "$STAGE"; then
+                /usr/bin/xattr -cr "$STAGE" 2>/dev/null
+                BACKUP="$DEST.update-old"
+                /bin/rm -rf "$BACKUP"
+                OK=1
+                if [ -d "$DEST" ]; then
+                    /bin/mv "$DEST" "$BACKUP" || OK=0
+                fi
+                if [ "$OK" = "1" ] && /bin/mv "$STAGE" "$DEST"; then
+                    LAUNCH="$DEST"
+                    /bin/rm -rf "$BACKUP"
+                    if [ "$DEST" != "$APP" ]; then /bin/rm -rf "$APP"; fi
+                else
+                    if [ -d "$BACKUP" ] && [ ! -d "$DEST" ]; then /bin/mv "$BACKUP" "$DEST"; fi
+                fi
+            fi
+            /bin/rm -rf "$STAGE"
+        fi
+        /usr/bin/hdiutil detach "$MNT" -quiet 2>/dev/null || /usr/bin/hdiutil detach "$MNT" -force -quiet 2>/dev/null || true
+        /bin/rmdir "$MNT" 2>/dev/null
+        /bin/rm -f "$DMG" "$SCRIPT"
+        /usr/bin/open "$LAUNCH"
+        """
+        let scriptURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("caipora-update-\(pid)-\(UUID().uuidString).sh")
+        try script.write(to: scriptURL, atomically: true, encoding: .utf8)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [scriptURL.path, appURL.path, dmgURL.path, "\(pid)"]
+        try process.run()
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            NSApp.terminate(nil)
+        }
+    }
+}

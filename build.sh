@@ -8,7 +8,7 @@ Usage:
   ./build.sh [command] [arch] [version] [--sign] [--notarize]
 
 Commands:
-  dev       Build in debug mode and run ForelApp locally (signs with your
+  dev       Build in debug mode and run CaiporaApp locally (signs with your
             code-signing identity so permission prompts persist across
             rebuilds; override with CODESIGN_IDENTITY)
   build     Build the Swift package in release mode
@@ -16,10 +16,12 @@ Commands:
   min-macos
             Print the oldest macOS this build runs on, read from
             Package.swift (used by the release workflow and the Info.plist)
-  package   Build and package a Forel.app + DMG
+  package   Build and package a Caipora.app + DMG
   release   Alias for: build + package
+  install   Build release Caipora.app, sign with your local identity, quit the
+            running app, replace /Applications/Caipora.app, and launch it
   signing-setup
-            Create a free, self-signed "Forel Local Signing" certificate in
+            Create a free, self-signed "Caipora Local Signing" certificate in
             your login keychain. dev and package then sign with it, so macOS
             keeps folder and Full Disk Access grants across rebuilds,
             reinstalls and restarts instead of asking again
@@ -46,6 +48,8 @@ Arguments:
   --no-interactive
             Never ask; use the defaults below (also implied by CI=true or
             when stdin/stdout is not a terminal)
+  --no-launch
+            With install, replace /Applications/Caipora.app without launching it
   -h, --help
             Show this help
 
@@ -66,6 +70,7 @@ Non-interactive defaults:
 Examples:
   ./build.sh
   ./build.sh dev
+  ./build.sh install
   ./build.sh signing-setup
   ./build.sh package
   ./build.sh package arm64 v1.2.3
@@ -82,13 +87,13 @@ EOF
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$script_dir"
 dist_dir="$repo_root/dist/release"
-bundle_root="${TMPDIR:-/tmp}/Forel.app"
-dev_bundle="${TMPDIR:-/tmp}/Forel-dev.app"
-staging_root="${TMPDIR:-/tmp}/Forel-dmg"
-icon_source="$repo_root/Sources/ForelApp/Resources/AppIcon.png"
-iconset_dir="${TMPDIR:-/tmp}/Forel.iconset"
-icns_path="$repo_root/dist/Forel.icns"
-entitlements_path="$repo_root/Forel.entitlements"
+bundle_root="${TMPDIR:-/tmp}/Caipora.app"
+dev_bundle="${TMPDIR:-/tmp}/Caipora-dev.app"
+staging_root="${TMPDIR:-/tmp}/Caipora-dmg"
+icon_source="$repo_root/Sources/CaiporaApp/Resources/AppIcon.png"
+iconset_dir="${TMPDIR:-/tmp}/Caipora.iconset"
+icns_path="$repo_root/dist/Caipora.icns"
+entitlements_path="$repo_root/Caipora.entitlements"
 code_sign_identity="${CODE_SIGN_IDENTITY:--}"
 notary_work=""
 
@@ -120,12 +125,12 @@ assemble_app_bundle() {
   local products_dir="$1" dest_app="$2"
   local binary_path resource_bundle contents_dir macos_dir resources_dir
 
-  binary_path="$products_dir/ForelApp"
+  binary_path="$products_dir/CaiporaApp"
   if [[ ! -f "$binary_path" ]]; then
-    echo "Could not find ForelApp in $products_dir after swift build" >&2
+    echo "Could not find CaiporaApp in $products_dir after swift build" >&2
     exit 1
   fi
-  resource_bundle="$products_dir/Forel_ForelApp.bundle"
+  resource_bundle="$products_dir/Caipora_CaiporaApp.bundle"
 
   contents_dir="$dest_app/Contents"
   macos_dir="$contents_dir/MacOS"
@@ -133,8 +138,8 @@ assemble_app_bundle() {
   rm -rf "$dest_app"
   mkdir -p "$macos_dir" "$resources_dir"
 
-  cp "$binary_path" "$macos_dir/ForelApp"
-  chmod +x "$macos_dir/ForelApp"
+  cp "$binary_path" "$macos_dir/CaiporaApp"
+  chmod +x "$macos_dir/CaiporaApp"
   if [[ -d "$resource_bundle" ]]; then
     cp -R "$resource_bundle" "$resources_dir/"
   fi
@@ -183,15 +188,15 @@ write_info_plist() {
     <string>pt-BR</string>
   </array>
   <key>CFBundleDisplayName</key>
-  <string>Forel</string>
+  <string>Caipora</string>
   <key>CFBundleExecutable</key>
-  <string>ForelApp</string>
+  <string>CaiporaApp</string>
   <key>CFBundleIdentifier</key>
-  <string>io.github.edgardmello.forel</string>
+  <string>io.github.edgardmello.caipora</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>Forel</string>
+  <string>Caipora</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -207,16 +212,18 @@ write_info_plist() {
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSPhotoLibraryUsageDescription</key>
-  <string>Forel can import images and videos into your Photos library as part of automated rules.</string>
+  <string>Caipora can import images and videos into your Photos library as part of automated rules.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Forel uses automation to add files to the Music and TV libraries as part of automated rules.</string>
+  <string>Caipora uses automation to add files to the Music and TV libraries as part of automated rules.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
       <key>CFBundleURLName</key>
-      <string>io.github.edgardmello.forel</string>
+      <string>io.github.edgardmello.caipora</string>
       <key>CFBundleURLSchemes</key>
       <array>
+        <string>caipora</string>
+        <!-- forel: links saved while the app had its earlier name -->
         <string>forel</string>
       </array>
     </dict>
@@ -227,7 +234,7 @@ ${extra_keys}
 EOF
 }
 
-local_signing_name="Forel Local Signing"
+local_signing_name="Caipora Local Signing"
 
 # Prints the SHA-1 of the code-signing identity to use for local (non
 # Developer ID) builds, or nothing when only ad-hoc signing is possible.
@@ -287,7 +294,7 @@ sign_local_bundle() {
 report_local_signature() {
   if [[ -n "$local_signed_with" ]]; then
     echo "Signed with: $local_signed_with"
-    echo "macOS will remember Forel's folder and Full Disk Access grants across rebuilds."
+    echo "macOS will remember Caipora's folder and Full Disk Access grants across rebuilds."
   else
     echo "Ad-hoc signed: macOS will ask for folder permissions again after every rebuild or reinstall." >&2
     echo "Run ./build.sh signing-setup once to make the grants permanent." >&2
@@ -306,7 +313,7 @@ setup_local_signing() {
   # Prefer the system LibreSSL over a Homebrew OpenSSL earlier in PATH.
   ossl=openssl
   [[ -x /usr/bin/openssl ]] && ossl=/usr/bin/openssl
-  work="$(mktemp -d "${TMPDIR:-/tmp}/forel-signing.XXXXXX")"
+  work="$(mktemp -d "${TMPDIR:-/tmp}/caipora-signing.XXXXXX")"
   password="$("$ossl" rand -hex 16)"
   cat > "$work/cert.cnf" <<EOF
 [req]
@@ -344,7 +351,7 @@ EOF
   fi
   echo "Created \"$local_signing_name\" in your login keychain."
   echo "Next: ./build.sh package (or dev). If macOS asks whether codesign may use"
-  echo "the key, choose Always Allow. After installing the newly signed Forel,"
+  echo "the key, choose Always Allow. After installing the newly signed Caipora,"
   echo "grant folder access or Full Disk Access one last time; it will stick."
 }
 
@@ -433,9 +440,9 @@ latest_known_version() {
   {
     git -C "$repo_root" tag -l 2>/dev/null || true
     sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' "$repo_root/CHANGELOG.md" 2>/dev/null || true
-    for dmg in "$dist_dir"/Forel-v*.dmg; do
+    for dmg in "$dist_dir"/Caipora-v*.dmg; do
       [[ -e "$dmg" ]] || continue
-      name="${dmg##*/Forel-}"
+      name="${dmg##*/Caipora-}"
       name="${name%.dmg}"
       echo "${name%-darwin-*}"
     done
@@ -541,20 +548,21 @@ ask_version() {
 run_interactive_setup() {
   local host_arch summary
   host_arch="$(uname -m)"
-  echo "Forel build — press Return to accept the default (marked with >)." >&2
+  echo "Caipora build — press Return to accept the default (marked with >)." >&2
 
   if [[ "$command_given" != true ]]; then
     choose "What do you want to do?" 4 \
-      "dev|dev      Build in debug and run Forel locally" \
+      "dev|dev      Build in debug and run Caipora locally" \
       "build|build    Release build only (no app bundle)" \
       "test|test     Run the test suite" \
-      "package|package  Build Forel.app and a DMG to distribute" \
+      "package|package  Build Caipora.app and a DMG to distribute" \
       "release|release  Same as package" \
+      "install|install  Build release Caipora.app and replace /Applications/Caipora.app" \
       "signing-setup|signing-setup  One-time: create a local certificate so macOS stops re-asking for permissions"
     command="$choice"
   fi
 
-  if [[ "$arch_given" != true ]] && [[ "$command" == build || "$command" == package || "$command" == release ]]; then
+  if [[ "$arch_given" != true ]] && [[ "$command" == build || "$command" == package || "$command" == release || "$command" == install ]]; then
     local arch_default=1
     [[ "$host_arch" == x86_64 ]] && arch_default=2
     choose "Architecture" "$arch_default" \
@@ -583,7 +591,7 @@ run_interactive_setup() {
   fi
 
   summary="./build.sh $command"
-  if [[ "$command" == build || "$command" == package || "$command" == release ]]; then
+  if [[ "$command" == build || "$command" == package || "$command" == release || "$command" == install ]]; then
     summary+=" $arch"
   fi
   if [[ "$command" == package || "$command" == release ]]; then
@@ -591,6 +599,10 @@ run_interactive_setup() {
     [[ "$sign_requested" == true ]] && summary+=" --sign"
     [[ "$notarize_requested" == true ]] && summary+=" --notarize"
     [[ "$tag_requested" == true ]] && summary+=" --tag"
+  elif [[ "$command" == install ]]; then
+    [[ -n "$version" ]] && summary+=" $version"
+    [[ "$sign_requested" == true ]] && summary+=" --sign"
+    [[ "$no_launch" == true ]] && summary+=" --no-launch"
   fi
   echo "" >&2
   echo "About to run: $summary" >&2
@@ -606,7 +618,7 @@ command="release"
 command_given=false
 if [[ $# -gt 0 ]]; then
   case "$1" in
-    dev|build|test|package|release|signing-setup|min-macos)
+    dev|build|test|package|release|install|signing-setup|min-macos)
       command="$1"
       command_given=true
       shift
@@ -618,6 +630,7 @@ sign_requested=false
 sign_given=false
 notarize_requested=false
 notarize_given=false
+no_launch=false
 bump_part=""
 tag_requested=false
 version_flag=""
@@ -636,6 +649,9 @@ while [[ $# -gt 0 ]]; do
     --notarize)
       notarize_requested=true
       notarize_given=true
+      ;;
+    --no-launch)
+      no_launch=true
       ;;
     --patch|--minor|--major)
       bump_part="${1#--}"
@@ -732,8 +748,8 @@ if [[ "$interactive_mode" == always ]]; then
 fi
 
 if [[ "$sign_requested" == true ]]; then
-  if [[ "$command" != "package" && "$command" != "release" ]]; then
-    echo "--sign is only supported with package or release" >&2
+  if [[ "$command" != "package" && "$command" != "release" && "$command" != "install" ]]; then
+    echo "--sign is only supported with package, release, or install" >&2
     exit 1
   fi
   if [[ "$code_sign_identity" == "-" ]]; then
@@ -761,13 +777,18 @@ if [[ "$notarize_requested" == true ]]; then
     echo "Notarization requires NOTARY_API_KEY_P8, NOTARY_KEY_ID, and NOTARY_ISSUER_ID" >&2
     exit 1
   fi
-  notary_work="$(mktemp -d "${TMPDIR:-/tmp}/Forel-notary.XXXXXX")"
+  notary_work="$(mktemp -d "${TMPDIR:-/tmp}/Caipora-notary.XXXXXX")"
   printf '%s' "$NOTARY_API_KEY_P8" | base64 --decode > "$notary_work/AuthKey.p8"
   chmod 600 "$notary_work/AuthKey.p8"
 fi
 
-if [[ -n "$bump_part" && "$command" != "package" && "$command" != "release" ]]; then
-  echo "--$bump_part is only supported with package or release" >&2
+if [[ -n "$bump_part" && "$command" != "package" && "$command" != "release" && "$command" != "install" ]]; then
+  echo "--$bump_part is only supported with package, release, or install" >&2
+  exit 1
+fi
+
+if [[ "$no_launch" == true && "$command" != "install" ]]; then
+  echo "--no-launch is only supported with install" >&2
   exit 1
 fi
 
@@ -776,6 +797,102 @@ if [[ "$tag_requested" == true && "$command" != "package" && "$command" != "rele
   exit 1
 fi
 
+# Shared by `package|release` and `install`: builds release binaries, assembles
+# $bundle_root, signs it (Developer ID or local certificate), and mirrors it to
+# $dist_dir/Caipora.app. Sets $version, $version_number, $dmg_suffix, $build_secs.
+build_release_app_bundle() {
+  if [[ -z "$version" ]]; then
+    if git -C "$repo_root" describe --tags --exact-match >/dev/null 2>&1; then
+      version="$(git -C "$repo_root" describe --tags --exact-match)"
+    else
+      version="v0.0.0-local"
+    fi
+  fi
+
+  if [[ "$version" == v* ]]; then
+    version_number="${version#v}"
+  else
+    version_number="$version"
+    version="v$version"
+  fi
+
+  case "$arch" in
+    universal)
+      dmg_suffix=""
+      ;;
+    arm64)
+      dmg_suffix="darwin-arm64"
+      ;;
+    x86_64)
+      dmg_suffix="darwin-x86_64"
+      ;;
+    *)
+      echo "Unsupported architecture: $arch" >&2
+      exit 1
+      ;;
+  esac
+
+  if is_release_version "$version"; then
+    dirty_count="$(git -C "$repo_root" status --porcelain 2>/dev/null | grep -c . || true)"
+    if [[ "$dirty_count" -gt 0 ]]; then
+      echo "WARNING: packaging $version with $dirty_count uncommitted change(s); the DMG contents will not be reproducible from git." >&2
+    fi
+  fi
+
+  cd "$repo_root"
+  build_started=$SECONDS
+  swift_release_build "$arch"
+  build_secs=$((SECONDS - build_started))
+
+  if [[ -f "$icon_source" ]]; then
+    mkdir -p "$repo_root/dist"
+    generate_icns
+  fi
+
+  assemble_app_bundle "$build_products_dir" "$bundle_root"
+  contents_dir="$bundle_root/Contents"
+
+  if [[ "$arch" == "universal" ]]; then
+    lipo "$bundle_root/Contents/MacOS/CaiporaApp" -verify_arch arm64
+    lipo "$bundle_root/Contents/MacOS/CaiporaApp" -verify_arch x86_64
+  fi
+
+  write_info_plist "$contents_dir" "$version_number" '  <key>CFBundleIconFile</key>
+  <string>Caipora</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>'
+
+  if [[ -f "$icns_path" ]]; then
+    cp "$icns_path" "$bundle_root/Contents/Resources/Caipora.icns"
+  fi
+
+  if [[ "$sign_requested" == true ]]; then
+    # Sign outside the repository. Folders under Documents can receive
+    # File Provider/provenance metadata after a copy, invalidating an
+    # otherwise-correct signature before the DMG is assembled.
+    xattr -cr "$bundle_root"
+    codesign \
+      --force \
+      --deep \
+      --options runtime \
+      --timestamp \
+      --entitlements "$entitlements_path" \
+      --sign "$code_sign_identity" \
+      "$bundle_root"
+    codesign --verify --deep --strict --verbose=2 "$bundle_root"
+    if [[ "$notarize_requested" == true ]]; then
+      notarize_and_staple "$bundle_root"
+    fi
+  else
+    sign_local_bundle "$bundle_root"
+    report_local_signature
+  fi
+
+  mkdir -p "$dist_dir"
+  rm -rf "$dist_dir/Caipora.app"
+  /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$dist_dir/Caipora.app"
+}
+
 case "$command" in
   dev)
     cd "$repo_root"
@@ -783,7 +900,7 @@ case "$command" in
     # `swift run` binary. macOS attributes TCC checks (Photos, Automation,
     # Removable Volumes) to the bundle's code-signing identity; an unbundled
     # binary has none, so those checks get misattributed to whatever launched
-    # it (e.g. the terminal you're using) instead of Forel, making them
+    # it (e.g. the terminal you're using) instead of Caipora, making them
     # unreliable to test.
     swift build
 
@@ -802,7 +919,7 @@ case "$command" in
     # Exec the binary inside the bundle (not `open`) so stdout/stderr stay
     # attached to this terminal while macOS still reads the adjacent
     # Info.plist for the bundle identity TCC checks need.
-    exec "$macos_dir/ForelApp"
+    exec "$macos_dir/CaiporaApp"
     ;;
 
   build)
@@ -824,115 +941,26 @@ case "$command" in
     ;;
 
   package|release)
-    if [[ -z "$version" ]]; then
-      if git -C "$repo_root" describe --tags --exact-match >/dev/null 2>&1; then
-        version="$(git -C "$repo_root" describe --tags --exact-match)"
-      else
-        version="v0.0.0-local"
-      fi
-    fi
-
-    if [[ "$version" == v* ]]; then
-      version_number="${version#v}"
-    else
-      version_number="$version"
-      version="v$version"
-    fi
-
-    case "$arch" in
-      universal)
-        dmg_suffix=""
-        ;;
-      arm64)
-        dmg_suffix="darwin-arm64"
-        ;;
-      x86_64)
-        dmg_suffix="darwin-x86_64"
-        ;;
-      *)
-        echo "Unsupported architecture: $arch" >&2
-        exit 1
-        ;;
-    esac
-
-    if is_release_version "$version"; then
-      dirty_count="$(git -C "$repo_root" status --porcelain 2>/dev/null | grep -c . || true)"
-      if [[ "$dirty_count" -gt 0 ]]; then
-        echo "WARNING: packaging $version with $dirty_count uncommitted change(s); the DMG contents will not be reproducible from git." >&2
-      fi
-    fi
-
-    cd "$repo_root"
-    build_started=$SECONDS
-    swift_release_build "$arch"
-    build_secs=$((SECONDS - build_started))
-
-    if [[ -f "$icon_source" ]]; then
-      mkdir -p "$repo_root/dist"
-      generate_icns
-    fi
-
-    assemble_app_bundle "$build_products_dir" "$bundle_root"
-    contents_dir="$bundle_root/Contents"
-
-    if [[ "$arch" == "universal" ]]; then
-      lipo "$bundle_root/Contents/MacOS/ForelApp" -verify_arch arm64
-      lipo "$bundle_root/Contents/MacOS/ForelApp" -verify_arch x86_64
-    fi
-
-    write_info_plist "$contents_dir" "$version_number" '  <key>CFBundleIconFile</key>
-  <string>Forel</string>
-  <key>LSApplicationCategoryType</key>
-  <string>public.app-category.productivity</string>'
-
-    if [[ -f "$icns_path" ]]; then
-      cp "$icns_path" "$bundle_root/Contents/Resources/Forel.icns"
-    fi
-
-    if [[ "$sign_requested" == true ]]; then
-      # Sign outside the repository. Folders under Documents can receive
-      # File Provider/provenance metadata after a copy, invalidating an
-      # otherwise-correct signature before the DMG is assembled.
-      xattr -cr "$bundle_root"
-      codesign \
-        --force \
-        --deep \
-        --options runtime \
-        --timestamp \
-        --entitlements "$entitlements_path" \
-        --sign "$code_sign_identity" \
-        "$bundle_root"
-      codesign --verify --deep --strict --verbose=2 "$bundle_root"
-      if [[ "$notarize_requested" == true ]]; then
-        notarize_and_staple "$bundle_root"
-      fi
-    else
-      sign_local_bundle "$bundle_root"
-      report_local_signature
-    fi
-
-    mkdir -p "$dist_dir"
-    rm -rf "$dist_dir/Forel.app"
-    /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$dist_dir/Forel.app"
+    build_release_app_bundle
 
     rm -rf "$staging_root"
     mkdir -p "$staging_root"
-    /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$staging_root/Forel.app"
+    /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$staging_root/Caipora.app"
     if [[ "$sign_requested" == true ]]; then
-      codesign --verify --deep --strict --verbose=2 "$staging_root/Forel.app"
+      codesign --verify --deep --strict --verbose=2 "$staging_root/Caipora.app"
       if [[ "$notarize_requested" == true ]]; then
-        xcrun stapler validate "$staging_root/Forel.app"
+        xcrun stapler validate "$staging_root/Caipora.app"
       fi
     fi
     ln -s /Applications "$staging_root/Applications"
 
     if [[ "$arch" == "universal" ]]; then
-      dmg_path="$dist_dir/Forel-${version}.dmg"
+      dmg_path="$dist_dir/Caipora-${version}.dmg"
     else
-      dmg_path="$dist_dir/Forel-${version}-${dmg_suffix}.dmg"
+      dmg_path="$dist_dir/Caipora-${version}-${dmg_suffix}.dmg"
     fi
     hdiutil create \
-      -volname "Forel" \
+      -volname "Caipora" \
       -srcfolder "$staging_root" \
       -ov \
       -format UDZO \
@@ -971,6 +999,53 @@ case "$command" in
         echo "[Unreleased] in CHANGELOG.md, commit it and create the $version tag."
       fi
     fi
+    ;;
+
+  install)
+    build_release_app_bundle
+
+    if pgrep -x CaiporaApp >/dev/null 2>&1; then
+      echo "Quitting running Caipora..."
+      osascript -e 'tell application id "io.github.edgardmello.caipora" to quit' >/dev/null 2>&1 || true
+      wait_steps=0
+      while pgrep -x CaiporaApp >/dev/null 2>&1 && [[ $wait_steps -lt 10 ]]; do
+        sleep 0.5
+        wait_steps=$((wait_steps + 1))
+      done
+      if pgrep -x CaiporaApp >/dev/null 2>&1; then
+        pkill -x CaiporaApp >/dev/null 2>&1 || true
+        sleep 1
+      fi
+    fi
+
+    target_app="/Applications/Caipora.app"
+    staging_app="/Applications/.Caipora.app.installing"
+    backup_app="/Applications/.Caipora.app.previous"
+
+    rm -rf "$staging_app" "$backup_app"
+    /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$staging_app"
+    xattr -dr com.apple.quarantine "$staging_app" 2>/dev/null || true
+    codesign --verify --deep "$staging_app"
+
+    if [[ -e "$target_app" ]]; then
+      mv "$target_app" "$backup_app"
+    fi
+    if ! mv "$staging_app" "$target_app"; then
+      echo "Failed to install $target_app — restoring previous app." >&2
+      rm -rf "$staging_app"
+      if [[ -e "$backup_app" ]]; then
+        mv "$backup_app" "$target_app"
+      fi
+      exit 1
+    fi
+    rm -rf "$backup_app"
+    rm -rf "$iconset_dir" "$icns_path"
+
+    if [[ "$no_launch" != true ]]; then
+      open "$target_app"
+    fi
+
+    echo "Installed $target_app ($version) in $((build_secs / 60))m$((build_secs % 60))s."
     ;;
 
   *)

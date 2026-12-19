@@ -1,4 +1,4 @@
-# Regras Imobiliária — Forel
+# Regras Imobiliária — Caipora
 
 Pacote de regras para organizar documentos de imóveis brasileiros (matrícula/RGI,
 IPTU, escritura, locação, condomínio, aluguel, certidão) a partir do texto lido
@@ -7,8 +7,8 @@ por OCR — imagens (JPEG/PNG/HEIC) e PDFs escaneados.
 ## Instalação
 
 1. Adicione a pasta raiz dos imóveis (ex. `/Volumes/edgard/00-Imobiliaria/Imoveis`)
-   como pasta monitorada no Forel — as regras usam recursão ilimitada.
-2. Regras → **Importar** → `Rules/Imobiliaria.forelrules`.
+   como pasta monitorada no Caipora — as regras usam recursão ilimitada.
+2. Regras → **Importar** → `Rules/Imobiliaria.caiporarules`.
 3. As regras importam **desativadas**. Rode **Dry Run** na pasta `Documentos`
    de um imóvel, confira os nomes previstos por arquivo, e só então ative.
 
@@ -36,13 +36,13 @@ Os regexes foram calibrados contra OCR de documentos reais do 9º Ofício do Rio
 acento, cartório em ordem invertida). Para revalidar com documentos novos:
 
 ```bash
-FOREL_REAL_DOC_DIR="/caminho/para/Documentos" \
+CAIPORA_REAL_DOC_DIR="/caminho/para/Documentos" \
   swift test --filter realDocumentsDryRunWhenProvided
 ```
 
 O teste imprime o texto OCR de cada arquivo e o veredito de cada regra
 (comoções planejadas incluídas). Dica prática: abra a imagem no Preview e tente
-selecionar o texto — o Live Text usa o mesmo motor de OCR do Forel; o que você
+selecionar o texto — o Live Text usa o mesmo motor de OCR do Caipora; o que você
 consegue selecionar é o que as regras veem.
 
 ## Limitações conhecidas
@@ -53,7 +53,7 @@ consegue selecionar é o que as regras veem.
   administrador se quiser cobrir esse caso.
 - **Matrícula com pontuação variável**: `9.999` vs `10.000` não ordenam
   alfabeticamente; o `|padN` só zera à esquerda capturas puramente numéricas.
-- **`contains` não dobra acentos** no Forel — por isso as condições usam regex
+- **`contains` não dobra acentos** no Caipora — por isso as condições usam regex
   com `(?i)` e classes tolerantes (`im[óo]veis`, `matr[\wÀ-ÿ]{3,9}`).
 - Se o OCR não ler a matrícula, o rename falha **visivelmente** no histórico (a
   tag continua aplicada) — nunca é gerado nome incompleto.
@@ -63,4 +63,4 @@ consegue selecionar é o que as regras veem.
 Rode o fork com `./build.sh dev` (não `swift run`): o bundle é assinado com seu
 certificado da keychain, então o macOS lembra a autorização de acesso a volumes
 removíveis entre rebuilds. Após o primeiro "Permitir", fica gravado em Ajustes
-do Sistema → Privacidade e Segurança → Arquivos e Pastas → Forel.
+do Sistema → Privacidade e Segurança → Arquivos e Pastas → Caipora.

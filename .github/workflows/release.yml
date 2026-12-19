@@ -68,7 +68,7 @@ jobs:
           fi
 
           certificate_path="$RUNNER_TEMP/apple-signing-certificate.p12"
-          keychain_path="$RUNNER_TEMP/forel-signing.keychain-db"
+          keychain_path="$RUNNER_TEMP/caipora-signing.keychain-db"
           keychain_password="$(openssl rand -hex 32)"
 
           printf '%s' "$APPLE_SIGNING_CERT_P12_BASE64" | base64 --decode > "$certificate_path"
@@ -116,7 +116,7 @@ jobs:
           else
             ./build.sh package universal "$RELEASE_TAG"
           fi
-          echo "dmg_path=dist/release/Forel-${RELEASE_TAG}.dmg" >> "$GITHUB_OUTPUT"
+          echo "dmg_path=dist/release/Caipora-${RELEASE_TAG}.dmg" >> "$GITHUB_OUTPUT"
 
       - name: Verify notarized release
         if: steps.signing.outputs.signed == 'true'
@@ -127,7 +127,7 @@ jobs:
           xcrun stapler validate "$DMG_PATH"
           codesign --verify --strict --verbose=2 "$DMG_PATH"
 
-          mount_point="$(mktemp -d "$RUNNER_TEMP/Forel-mount.XXXXXX")"
+          mount_point="$(mktemp -d "$RUNNER_TEMP/Caipora-mount.XXXXXX")"
           cleanup_mount() {
             hdiutil detach "$mount_point" >/dev/null 2>&1 || true
             rmdir "$mount_point" >/dev/null 2>&1 || true
@@ -135,9 +135,9 @@ jobs:
           trap cleanup_mount EXIT
 
           hdiutil attach -nobrowse -readonly -mountpoint "$mount_point" "$DMG_PATH"
-          codesign --verify --deep --strict --verbose=2 "$mount_point/Forel.app"
-          xcrun stapler validate "$mount_point/Forel.app"
-          if ! assessment="$(spctl --assess --type execute --verbose=4 "$mount_point/Forel.app" 2>&1)"; then
+          codesign --verify --deep --strict --verbose=2 "$mount_point/Caipora.app"
+          xcrun stapler validate "$mount_point/Caipora.app"
+          if ! assessment="$(spctl --assess --type execute --verbose=4 "$mount_point/Caipora.app" 2>&1)"; then
             printf '%s\n' "$assessment" >&2
             exit 1
           fi
@@ -150,13 +150,13 @@ jobs:
           DMG_PATH: ${{ steps.package.outputs.dmg_path }}
         run: |
           set -euo pipefail
-          cp "$DMG_PATH" "dist/release/Forel-${RELEASE_TAG}-darwin-arm64.dmg"
-          cp "$DMG_PATH" "dist/release/Forel-${RELEASE_TAG}-darwin-x86_64.dmg"
+          cp "$DMG_PATH" "dist/release/Caipora-${RELEASE_TAG}-darwin-arm64.dmg"
+          cp "$DMG_PATH" "dist/release/Caipora-${RELEASE_TAG}-darwin-x86_64.dmg"
 
       - name: Remove signing keychain
         if: always()
         run: |
-          security delete-keychain "$RUNNER_TEMP/forel-signing.keychain-db" || true
+          security delete-keychain "$RUNNER_TEMP/caipora-signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/apple-signing-certificate.p12"
 
       - name: Upload release artifacts
@@ -214,23 +214,23 @@ jobs:
             exit 1
           fi
           {
-            echo "BODY<<__FOREL_EOF__"
-            echo "## Forel $RELEASE_TAG"
+            echo "BODY<<__CAIPORA_EOF__"
+            echo "## Caipora $RELEASE_TAG"
             echo ""
             printf '%s\n' "$NOTES"
             echo ""
-            echo "Download \`Forel-${RELEASE_TAG}.dmg\` — one universal build for Apple Silicon and Intel Macs."
+            echo "Download \`Caipora-${RELEASE_TAG}.dmg\` — one universal build for Apple Silicon and Intel Macs."
             echo ""
             echo "Requires **macOS ${MIN_MACOS_MAJOR} or later**."
             echo ""
-            echo "1. Download \`Forel-${RELEASE_TAG}.dmg\`."
-            echo "2. Open it and drag **Forel** into **Applications**."
+            echo "1. Download \`Caipora-${RELEASE_TAG}.dmg\`."
+            echo "2. Open it and drag **Caipora** into **Applications**."
             if [[ "$SIGNED" == "true" ]]; then
-              echo "3. Forel is signed with an Apple Developer ID certificate and notarized by Apple."
+              echo "3. Caipora is signed with an Apple Developer ID certificate and notarized by Apple."
             else
-              echo "3. This build isn't notarized: the first time, right-click Forel in Applications and choose **Open**."
+              echo "3. This build isn't notarized: the first time, right-click Caipora in Applications and choose **Open**."
             fi
-            echo "__FOREL_EOF__"
+            echo "__CAIPORA_EOF__"
           } >> "$GITHUB_OUTPUT"
 
       # The release is created with release.json alone; the disk images are

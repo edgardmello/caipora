@@ -1,10 +1,10 @@
-# Forel - AI & Agent Guidelines
+# Caipora - AI & Agent Guidelines
 
 > Source of truth for AI coding agents working on the Swift app in this repository.
 
-## What Forel is
+## What Caipora is
 
-Forel is a native macOS file-automation app. It watches folders and runs user-defined rules on files locally. The active app is the Swift package at the repository root.
+Caipora is a native macOS file-automation app. It watches folders and runs user-defined rules on files locally. The active app is the Swift package at the repository root.
 
 ## Stack
 
@@ -20,11 +20,11 @@ Forel is a native macOS file-automation app. It watches folders and runs user-de
 ## Repository layout
 
 ```text
-forel/
+caipora/
 ├── Package.swift
 ├── Sources/
-│   ├── ForelApp/
-│   └── ForelCore/
+│   ├── CaiporaApp/
+│   └── CaiporaCore/
 ├── Tests/
 └── README.md
 ```
@@ -39,9 +39,9 @@ forel/
 
 ## App structure
 
-- `Sources/ForelApp` contains the SwiftUI app, windows, views, and menu bar code.
-- `Sources/ForelCore` contains models, persistence, watcher, and rule engine logic.
-- `Tests/ForelCoreTests` contains the core unit tests. Add or update tests with behavior changes.
+- `Sources/CaiporaApp` contains the SwiftUI app, windows, views, and menu bar code.
+- `Sources/CaiporaCore` contains models, persistence, watcher, and rule engine logic.
+- `Tests/CaiporaCoreTests` contains the core unit tests. Add or update tests with behavior changes.
 
 ## Execution pipeline
 
@@ -65,8 +65,8 @@ logic — only Dry Run skips `execute()`. `previewFile()` and `run()` both use a
 ## Persistence and rules
 
 - Rules, conditions, actions, and history are stored in SQLite via the in-house `Database` wrapper.
-- The rule engine lives in `Sources/ForelCore/Engine`.
-- UI changes that affect persistence should be backed by tests in `Tests/ForelCoreTests`.
+- The rule engine lives in `Sources/CaiporaCore/Engine`.
+- UI changes that affect persistence should be backed by tests in `Tests/CaiporaCoreTests`.
 - Any change to rule behavior **or** to core file-system-touching internals —
   folder enumeration (`RuleEngine.walkEntriesInner`), file filtering/exclusion
   (`SystemFileFilter`), watcher event handling (`FileWatcher`), action
@@ -82,7 +82,7 @@ logic — only Dry Run skips `execute()`. `previewFile()` and `run()` both use a
 ```bash
 swift build
 swift test
-swift run ForelApp
+swift run CaiporaApp
 ```
 
 ## Changelog
@@ -92,13 +92,13 @@ swift run ForelApp
 
 ## UX & design guidelines
 
-Forel's UI should feel like it belongs on the user's Mac, not like a
+Caipora's UI should feel like it belongs on the user's Mac, not like a
 cross-platform app that happens to run on macOS. When adding or changing UI:
 
 - Follow the current [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines)
   for macOS — standard control sizes, spacing, and SF Symbols rather than
   custom-drawn equivalents, unless the existing design system
-  (`Sources/ForelApp/Theme.swift`, `Components.swift`) already defines one.
+  (`Sources/CaiporaApp/Theme.swift`, `Components.swift`) already defines one.
 - Prefer native SwiftUI/AppKit components and behaviors (sheets, popovers,
   menus, `.alert`, drag-and-drop, keyboard shortcuts) over hand-rolled ones.
   A custom control is justified only when no native one fits.
