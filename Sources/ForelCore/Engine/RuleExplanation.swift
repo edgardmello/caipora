@@ -38,6 +38,9 @@ public struct RuleExplanation: Sendable, Identifiable {
     public let ruleName: String
     public let verdict: Verdict
     public let conditions: [ConditionPreview]
+    /// With `.conditionsFail`: the file was kept out by this set's gate, and
+    /// `conditions` are the gate's.
+    public var blockedBySet: String? = nil
 }
 
 public struct FileExplanation: Sendable, Identifiable {
@@ -78,7 +81,7 @@ public extension RuleEngine {
             let rulePreview = preview?.rules.first { $0.ruleId == rule.id }
             let conditions = rulePreview?.conditions ?? []
             guard rulePreview?.matched == true else {
-                return RuleExplanation(ruleId: rule.id, ruleName: rule.name, verdict: .conditionsFail, conditions: conditions)
+                return RuleExplanation(ruleId: rule.id, ruleName: rule.name, verdict: .conditionsFail, conditions: conditions, blockedBySet: rulePreview?.blockedBySet)
             }
             let handled = RuleMatchMemory.shared.hasMatchedUnchanged(ruleId: rule.id, path: path)
             return RuleExplanation(ruleId: rule.id, ruleName: rule.name, verdict: handled ? .alreadyHandled : .matches, conditions: conditions)

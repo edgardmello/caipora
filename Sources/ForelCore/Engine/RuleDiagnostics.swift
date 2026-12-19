@@ -128,7 +128,7 @@ public enum RuleDiagnostics {
     }
 
     public static func specificity(_ rule: Rule) -> Specificity {
-        let conditions = rule.conditions
+        let conditions = rule.foldingSetGate().conditions
         if rule.actions.contains(where: { $0.kind == .ignore }) || conditions.contains(where: { $0.kind == .duplicate }) {
             return .cleanup
         }
@@ -174,6 +174,10 @@ public enum RuleDiagnostics {
     ) -> [RuleDiagnostic] {
         var diagnostics: [RuleDiagnostic] = []
         let enabledFolders = folders.filter(\.enabled)
+        // A rule in a set is judged with the set's gate as part of its
+        // conditions: "no conditions" inside a set gated by "is an image"
+        // only takes images.
+        let rulesByFolder = rulesByFolder.mapValues { $0.map { $0.foldingSetGate() } }
 
         for folder in folders {
             let rules = rulesByFolder[folder.id] ?? []

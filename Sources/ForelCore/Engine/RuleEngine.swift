@@ -36,9 +36,14 @@ public struct RulePreview: Sendable {
     /// `actions` is empty then — the rule never planned anything.
     public let matched: Bool
 
-    public init(ruleId: String, ruleName: String, conditions: [ConditionPreview], actions: [ActionPreview], matched: Bool = true) {
+    /// Set when the file failed the gate of this set, not the rule's own
+    /// conditions; `conditions` then shows the gate.
+    public let blockedBySet: String?
+
+    public init(ruleId: String, ruleName: String, conditions: [ConditionPreview], actions: [ActionPreview], matched: Bool = true, blockedBySet: String? = nil) {
         self.ruleId = ruleId
         self.ruleName = ruleName
+        self.blockedBySet = blockedBySet
         self.conditions = conditions
         self.actions = actions
         self.matched = matched
@@ -170,10 +175,20 @@ public enum RuleEngine {
             var currentDepth = target.depth
             var blockedRuleIds = target.blockedRuleIds
 
+            var enteredStoppingSet: String?
+
             for ruleIndex in target.startRuleIndex..<rules.count {
                 let rule = rules[ruleIndex]
-                guard !blockedRuleIds.contains(rule.id) else { continue }
+                // The file entered a set that stops after itself: rules past
+                // the set don't see it.
+                if let enteredStoppingSet, rule.ruleSet?.id != enteredStoppingSet { break }
                 guard rule.enabled else { continue }
+                // Before `shouldConsider`: a re-check that only looks at
+                // some rules still has to respect where a set stops.
+                if enteredStoppingSet == nil, entersStoppingSet(rule, path: currentPath, depth: currentDepth) {
+                    enteredStoppingSet = rule.ruleSet?.id
+                }
+                guard !blockedRuleIds.contains(rule.id) else { continue }
                 if let shouldConsider, !shouldConsider(rule, currentPath) { continue }
                 guard ruleMatches(rule, path: currentPath, depth: currentDepth) else { continue }
                 if !checkedBusyContents {
@@ -281,10 +296,33 @@ public enum RuleEngine {
             var currentDepth = target.depth
             var blockedRuleIds = target.blockedRuleIds
 
+            var enteredStoppingSet: String?
+
             for ruleIndex in target.startRuleIndex..<rules.count {
                 let rule = rules[ruleIndex]
+                if let enteredStoppingSet, rule.ruleSet?.id != enteredStoppingSet { break }
                 guard !blockedRuleIds.contains(rule.id) else { continue }
                 guard rule.enabled, ruleInScope(rule, depth: currentDepth) else { continue }
+                if enteredStoppingSet == nil, entersStoppingSet(rule, path: currentPath, depth: currentDepth) {
+                    enteredStoppingSet = rule.ruleSet?.id
+                }
+                // A file the set's gate keeps out never reaches the rule:
+                // the breakdown shows the gate, not the rule's own conditions.
+                if !gatePasses(rule, path: currentPath) {
+                    if includeNonMatches, target.path == path {
+                        failedRules.append(
+                            RulePreview(
+                                ruleId: rule.id,
+                                ruleName: rule.name,
+                                conditions: previews(of: rule.ruleSet?.gate.conditions ?? [], path: currentPath),
+                                actions: [],
+                                matched: false,
+                                blockedBySet: rule.ruleSet?.name
+                            )
+                        )
+                    }
+                    continue
+                }
                 // Unless the caller wants to see why rules failed, decide the
                 // match the way `run` does first — cheapest conditions first,
                 // stopping as soon as the answer is known — so a file the
@@ -385,14 +423,18 @@ public enum RuleEngine {
     /// condition order (a later condition's group wins a name clash).
     static func namedCaptures(_ rule: Rule, path: String) -> [String: String] {
         var captures: [String: String] = [:]
-        for condition in rule.conditions {
+        for condition in (rule.ruleSet?.gate.conditions ?? []) + rule.conditions {
             captures.merge(ConditionEvaluator.namedCaptures(condition, path: path)) { _, new in new }
         }
         return captures
     }
 
     private static func conditionPreviews(_ rule: Rule, path: String) -> [ConditionPreview] {
-        rule.conditions.map { condition in
+        previews(of: rule.conditions, path: path)
+    }
+
+    private static func previews(of conditions: [Condition], path: String) -> [ConditionPreview] {
+        conditions.map { condition in
             if condition.kind == .aiClassification {
                 let result = ConditionEvaluator.evaluateAIClassification(condition, path: path)
                 return ConditionPreview(
@@ -471,6 +513,7 @@ public enum RuleEngine {
     /// every condition on purpose, to show each one's result in the Dry Run.
     static func ruleMatches(_ rule: Rule, path: String, depth: Int) -> Bool {
         guard ruleInScope(rule, depth: depth) else { return false }
+        guard gatePasses(rule, path: path) else { return false }
         if hasNoConditions(rule) { return true }
 
         // Groups are combined lazily too, cheapest group first, so a group
@@ -485,6 +528,20 @@ public enum RuleEngine {
         case .any: return groups.contains(where: groupMatches)
         case .none: return groups.allSatisfy { !groupMatches($0) }
         }
+    }
+
+    /// Whether the file gets through the gate of the rule's set (always,
+    /// for a rule on its own or a set without a gate).
+    public static func gatePasses(_ rule: Rule, path: String) -> Bool {
+        guard let gate = rule.ruleSet?.gate, !gate.conditions.isEmpty else { return true }
+        return conditionsMatch(gate.conditions, gate.match, path: path)
+    }
+
+    /// True when `rule` is in a set that stops after itself and the file
+    /// enters that set here.
+    static func entersStoppingSet(_ rule: Rule, path: String, depth: Int) -> Bool {
+        guard rule.ruleSet?.stopsAfter == true, ruleInScope(rule, depth: depth) else { return false }
+        return gatePasses(rule, path: path)
     }
 
     /// A group costs as much as its most expensive condition.
@@ -621,7 +678,7 @@ public enum RuleEngine {
     /// everything else gives the same answer until the file changes, which
     /// the watcher already sees.
     public static func isTimeDependent(_ rule: Rule) -> Bool {
-        rule.conditions.contains { condition in
+        ((rule.ruleSet?.gate.conditions ?? []) + rule.conditions).contains { condition in
             condition.operator.usesRelativeDateValue
                 || [.dateLastMatched, .timeOfDay, .dayOfWeek, .ruleLastRan, .powerSource].contains(condition.kind)
         }
