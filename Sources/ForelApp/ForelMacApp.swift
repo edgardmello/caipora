@@ -141,6 +141,9 @@ private struct RulesMenuCommands: View {
         Button("New Rule") { model.startNewRule() }
             .keyboardShortcut("n", modifiers: .command)
             .disabled(!hasFolder)
+        Button("New Rule Set…") { model.startNewRuleSet() }
+            .keyboardShortcut("n", modifiers: [.command, .option])
+            .disabled(!hasFolder)
         Button("Edit Rule…") { model.editSelectedRule() }
             .keyboardShortcut("o", modifiers: .command)
             .disabled(model.selectedRule == nil)
@@ -183,8 +186,6 @@ private struct RulesMenuCommands: View {
     }
 
     private func canMoveSelected(by delta: Int) -> Bool {
-        guard let rule = model.selectedRule,
-              let index = model.rules.firstIndex(where: { $0.id == rule.id }) else { return false }
-        return model.rules.indices.contains(index + delta)
+        model.canMoveSelection(by: delta)
     }
 }

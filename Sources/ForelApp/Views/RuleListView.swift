@@ -30,6 +30,8 @@ struct RuleListView: View {
     @State private var organizingSheet: RuleOrganizingSheet?
     @State private var searchText = ""
     @State private var isConfirmingDelete = false
+    @State private var deletingSet: RuleSetLink?
+    @State private var editingSet: RuleSetEditorRequest?
     @AppStorage("ruleShowsInspector") private var showsInspector = true
 
     private var selectedFolder: WatchedFolder? {
@@ -56,6 +58,15 @@ struct RuleListView: View {
             hints[rule.id] = "\(match.field == .condition ? "If" : "Then") \(match.text)"
         }
         return hints
+    }
+
+    private var tableRows: [RuleTableRow] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return RuleTableRow.rows(
+            layout: model.folderLayout,
+            visibleRuleIds: query.isEmpty ? nil : Set(visibleRules.map(\.id)),
+            collapsed: model.collapsedRuleSetIds
+        )
     }
 
     /// Order numbers stay stable (position in the full list) while filtering.
@@ -148,12 +159,16 @@ struct RuleListView: View {
                 }
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        Button {
-                            model.startNewRule()
+                        Menu {
+                            Button("New Rule") { model.startNewRule() }
+                            Button("New Rule Set…") { model.startNewRuleSet() }
+                                .help("A named block of rules with a gate. The selected rules go into it.")
                         } label: {
                             Label("New Rule", systemImage: "plus")
+                        } primaryAction: {
+                            model.startNewRule()
                         }
-                        .help("New Rule (⌘N)")
+                        .help("New Rule (⌘N). Hold the arrow for a new rule set (⌥⌘N).")
                         .disabled(model.selectedFolderId == nil)
 
                         if model.aiSettings.enabled {
@@ -200,6 +215,30 @@ struct RuleListView: View {
                     model.pendingNewRule = nil
                     editingRule = rule
                 }
+                .onReceive(model.$pendingRuleSetEditor) { request in
+                    guard let request else { return }
+                    model.pendingRuleSetEditor = nil
+                    editingSet = request
+                }
+                .sheet(item: $editingSet) { request in
+                    RuleSetEditorView(request: request) { editingSet = nil }
+                }
+                .confirmationDialog(
+                    deletingSet.map { "Delete the set “\($0.set.name)” and its rules?" } ?? "",
+                    isPresented: Binding(get: { deletingSet != nil }, set: { if !$0 { deletingSet = nil } }),
+                    titleVisibility: .visible,
+                    presenting: deletingSet
+                ) { link in
+                    let count = setRuleCount(link)
+                    Button("Delete Set and \(count) Rule\(count == 1 ? "" : "s")", role: .destructive) {
+                        model.deleteRuleSet(link)
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: { link in
+                    Text(link.folderIds.count > 1
+                         ? String(localized: "The set and its rules are removed from all \(link.folderIds.count) folders it's in. To keep it elsewhere, uncheck this folder in Edit Set instead. Past activity stays in Activity.")
+                         : String(localized: "Its rules are deleted too. To keep the rules on their own, choose Ungroup instead. Past activity stays in Activity."))
+                }
                 .onReceive(model.$pendingEditRule) { rule in
                     guard let rule else { return }
                     model.pendingEditRule = nil
@@ -245,13 +284,13 @@ struct RuleListView: View {
                 .padding(.vertical, 12)
             }
 
-            if model.rules.isEmpty {
+            if model.folderLayout.isEmpty {
                 emptyState
-            } else if visibleRules.isEmpty {
+            } else if tableRows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {
                 RuleTableView(
-                    rules: visibleRules,
+                    rows: tableRows,
                     orderById: orderById,
                     matchHints: matchHints,
                     otherFolders: otherFolders,
@@ -261,7 +300,8 @@ struct RuleListView: View {
                     onDelete: { targets in
                         model.selectedRuleIds = Set(targets.map(\.id))
                         isConfirmingDelete = true
-                    }
+                    },
+                    onDeleteSet: { deletingSet = $0 }
                 )
             }
         }
@@ -270,10 +310,18 @@ struct RuleListView: View {
         .background(ForelTheme.background)
     }
 
+    private func setRuleCount(_ link: RuleSetLink) -> Int {
+        for case .set(let other, let rules) in model.folderLayout where other.set.id == link.set.id {
+            return rules.count
+        }
+        return 0
+    }
+
     /// Brings a rule picked in the rule palette into view: selected in the
     /// table, with the inspector open on it.
     private func reveal(_ ruleId: String) {
-        guard model.rules.contains(where: { $0.id == ruleId }) else { return }
+        guard let rule = model.rules.first(where: { $0.id == ruleId }) else { return }
+        if let setId = rule.ruleSetId { model.collapsedRuleSetIds.remove(setId) }
         if !visibleRules.contains(where: { $0.id == ruleId }) {
             searchText = ""
         }

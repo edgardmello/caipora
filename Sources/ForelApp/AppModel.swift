@@ -52,6 +52,11 @@ final class AppModel: ObservableObject {
     /// How many other folders share each selected-folder rule's basics and
     /// conditions (rules not shared are absent).
     @Published private(set) var linkedFolderCounts: [String: Int] = [:]
+    /// The selected folder's list as arranged: rules on their own and rule
+    /// sets. `rules` is the same list flattened, sets' rules included.
+    @Published private(set) var folderLayout: [FolderLayoutItem] = []
+    /// Sets folded shut in the rule list.
+    @Published var collapsedRuleSetIds: Set<String> = []
     @Published private(set) var ruleRunStats: [RuleRunStats] = []
     @Published var history: [HistoryEntry] = []
     @Published var historyTotalCount: Int = 0
@@ -628,11 +633,20 @@ final class AppModel: ObservableObject {
     }
 
     func reloadRules() {
-        guard let folderId = selectedFolderId else { rules = []; linkedFolderCounts = [:]; selectedRuleIds = []; return }
-        rules = db.withLock { db in (try? db.listRules(folderId: folderId)) ?? [] }
+        guard let folderId = selectedFolderId else { rules = []; folderLayout = []; linkedFolderCounts = [:]; selectedRuleIds = []; return }
+        folderLayout = db.withLock { db in (try? db.listFolderLayout(folderId: folderId)) ?? [] }
+        rules = folderLayout.flatMap { item -> [Rule] in
+            switch item {
+            case .rule(let rule): return [rule]
+            case .set(_, let rules): return rules
+            }
+        }
         linkedFolderCounts = db.withLock { db in (try? db.linkedFolderCounts(folderId: folderId)) ?? [:] }
-        // A selection can only point at rules that are still here.
-        selectedRuleIds.formIntersection(Set(rules.map(\.id)))
+        // A selection can only point at rules (or set headers) still here.
+        selectedRuleIds.formIntersection(Set(rules.map(\.id)).union(folderLayout.compactMap { item in
+            if case .set(let link, _) = item { return RuleSetRowID.make(link.set.id) }
+            return nil
+        }))
         reloadRuleRunStats()
         refreshRuleDiagnostics()
         scheduleBoundaryRecheck()
@@ -863,7 +877,8 @@ final class AppModel: ObservableObject {
 
     func exportRules(to url: URL) {
         do {
-            let data = try RuleTransfer.exportForel(rules)
+            // A set's gate goes along in each of its rules' conditions.
+            let data = try RuleTransfer.exportForel(rules.map { $0.foldingSetGate() })
             try data.write(to: url, options: .atomic)
             showRunNowMessage(RunNowMessage(text: String(localized: "Exported \(rules.count) rule\(rules.count == 1 ? "" : "s")"), hasFailures: false, folderId: selectedFolderId ?? ""))
         } catch {
@@ -1284,7 +1299,7 @@ final class AppModel: ObservableObject {
     /// Copies a `forel://import` link for `rule` to the clipboard.
     func copyShareLink(for rule: Rule) {
         do {
-            let url = try RuleShareLink.url(for: [rule])
+            let url = try RuleShareLink.url(for: [rule.foldingSetGate()])
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.absoluteString, forType: .string)
             showRunNowMessage(RunNowMessage(text: String(localized: "Copied a link to “\(rule.name)”"), hasFailures: false, folderId: rule.folderId))
@@ -1387,14 +1402,159 @@ final class AppModel: ObservableObject {
         pendingEditRule = rule
     }
 
-    /// Moves the selected rule one step in execution order (up: -1, down: +1).
+    /// Moves the selected rule one step in execution order (up: -1, down: +1):
+    /// within its set for a rule in a set, past a whole set for a rule on
+    /// its own. A selected set header moves the set.
     func moveSelectedRule(by delta: Int) {
-        guard let rule = selectedRule,
-              let index = rules.firstIndex(where: { $0.id == rule.id }),
-              rules.indices.contains(index + delta) else { return }
-        var ids = rules.map(\.id)
-        ids.swapAt(index, index + delta)
-        reorderRules(ids)
+        let refs = FolderLayout.refs(folderLayout)
+        if let setId = selectedRuleSetId {
+            arrange(FolderLayout.movingEntry(setId, by: delta, current: refs))
+            return
+        }
+        guard let rule = selectedRule else { return }
+        if rule.ruleSetId != nil {
+            arrange(FolderLayout.movingWithinSet(rule.id, by: delta, current: refs))
+        } else {
+            arrange(FolderLayout.movingEntry(rule.id, by: delta, current: refs))
+        }
+    }
+
+    /// Whether Move Up / Move Down can move the selection that way.
+    func canMoveSelection(by delta: Int) -> Bool {
+        let refs = FolderLayout.refs(folderLayout)
+        if let setId = selectedRuleSetId { return FolderLayout.movingEntry(setId, by: delta, current: refs) != nil }
+        guard let rule = selectedRule else { return false }
+        return (rule.ruleSetId != nil
+            ? FolderLayout.movingWithinSet(rule.id, by: delta, current: refs)
+            : FolderLayout.movingEntry(rule.id, by: delta, current: refs)) != nil
+    }
+
+    // MARK: - Rule sets
+
+    /// The set whose header is the whole selection, if it is.
+    var selectedRuleSetId: String? {
+        guard selectedRuleIds.count == 1, let id = selectedRuleIds.first else { return nil }
+        return RuleSetRowID.setId(id)
+    }
+
+    /// The selected folder's sets, as placed there.
+    var folderRuleSets: [RuleSetLink] {
+        folderLayout.compactMap { item in
+            if case .set(let link, _) = item { return link }
+            return nil
+        }
+    }
+
+    /// Saves an arrangement of the selected folder (order and set
+    /// membership); nil does nothing.
+    func arrange(_ layout: [FolderLayoutRef]?) {
+        guard let layout, let folderId = selectedFolderId else { return }
+        do {
+            try db.withLock { db in try db.arrangeFolder(folderId: folderId, layout: layout) }
+        } catch {
+            showError(error)
+        }
+        if !paused { coordinator.refreshWatchedPaths() }
+        reloadRules()
+    }
+
+    /// Moves a dragged rule or set header to where it was dropped.
+    func drop(_ key: String, at anchor: FolderLayout.DropAnchor) {
+        let id = RuleSetRowID.setId(key) ?? key
+        arrange(FolderLayout.dropping(id, at: anchor, current: FolderLayout.refs(folderLayout)))
+    }
+
+    /// Puts `rule` in `setId` (at its end), or on its own (nil) right
+    /// after its set.
+    func moveRule(_ rule: Rule, intoSet setId: String?) {
+        let refs = FolderLayout.refs(folderLayout)
+        if let setId {
+            let count = folderRuleSets.first { $0.set.id == setId }.map { link in
+                folderLayout.reduce(0) { total, item in
+                    if case .set(let other, let rules) = item, other.set.id == link.set.id { return rules.count }
+                    return total
+                }
+            } ?? 0
+            arrange(FolderLayout.moving(rule.id, intoSet: setId, at: count, current: refs))
+        } else {
+            let index = refs.firstIndex { FolderLayout.entryKey($0) == rule.ruleSetId }.map { $0 + 1 } ?? refs.count
+            arrange(FolderLayout.moving(rule.id, intoSet: nil, at: index, current: refs))
+        }
+    }
+
+    /// Creates a set in the selected folder; `rules` move into it.
+    func createRuleSet(_ set: RuleSet, moving rules: [Rule], folderIds: Set<String>) {
+        guard let folderId = selectedFolderId else { return }
+        do {
+            try db.withLock { db in
+                try db.insertRuleSet(set, inFolder: folderId, moving: rules.map(\.id))
+                if folderIds.count > 1 || folderIds.first != folderId {
+                    try db.setRuleSetFolders(set.id, folderIds: folderIds.union([folderId]))
+                }
+            }
+        } catch {
+            showError(error)
+        }
+        if !paused { coordinator.refreshWatchedPaths() }
+        reloadRules()
+    }
+
+    /// Saves a set's name, gate and settings, and the folders it is in.
+    func saveRuleSet(_ set: RuleSet, folderIds: Set<String>) throws {
+        try db.withLock { db in
+            try db.updateRuleSet(set)
+            try db.setRuleSetFolders(set.id, folderIds: folderIds)
+        }
+        if !paused { coordinator.refreshWatchedPaths() }
+        reloadRules()
+    }
+
+    func toggleRuleSetHere(_ link: RuleSetLink, enabled: Bool) {
+        db.withLock { db in try? db.toggleRuleSetLink(link.set.id, folderId: link.folderId, enabled: enabled) }
+        if !paused { coordinator.refreshWatchedPaths() }
+        reloadRules()
+    }
+
+    func deleteRuleSet(_ link: RuleSetLink) {
+        db.withLock { db in try? db.deleteRuleSet(link.set.id) }
+        if !paused { coordinator.refreshWatchedPaths() }
+        reloadRules()
+    }
+
+    func ungroupRuleSet(_ link: RuleSetLink) {
+        do {
+            try db.withLock { db in try db.ungroupRuleSet(link.set.id, inFolder: link.folderId) }
+        } catch {
+            showError(error)
+        }
+        if !paused { coordinator.refreshWatchedPaths() }
+        reloadRules()
+    }
+
+    /// Opens the rule editor on a new rule that goes into `setId`.
+    func startNewRule(inSet setId: String) {
+        guard let folderId = selectedFolderId else { return }
+        collapsedRuleSetIds.remove(setId)
+        pendingNewRule = Rule(folderId: folderId, name: "New Rule", ruleSetId: setId)
+    }
+
+    /// Set to open the set editor.
+    @Published var pendingRuleSetEditor: RuleSetEditorRequest?
+
+    /// Opens the set editor on a new set; the selected rules go into it.
+    func startNewRuleSet() {
+        guard let folderId = selectedFolderId else { return }
+        detailRoute = .rules
+        pendingRuleSetEditor = RuleSetEditorRequest(
+            set: RuleSet(name: String(localized: "New Set")),
+            isNew: true,
+            folderIds: [folderId],
+            moving: selectedRules
+        )
+    }
+
+    func editRuleSet(_ link: RuleSetLink) {
+        pendingRuleSetEditor = RuleSetEditorRequest(set: link.set, isNew: false, folderIds: Set(link.folderIds), moving: [])
     }
 
     // MARK: - Sidebar selection

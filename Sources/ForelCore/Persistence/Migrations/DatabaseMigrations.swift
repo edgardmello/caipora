@@ -31,6 +31,7 @@ extension Database {
         (11, { try $0.migrateV11AddRuleReviewMemory() }),
         (12, { try $0.migrateV12AddSharedRules() }),
         (13, { try $0.migrateV13AddConditionCaseOption() }),
+        (14, { try $0.migrateV14AddRuleSets() }),
     ]
 
     func runMigrations() throws {
