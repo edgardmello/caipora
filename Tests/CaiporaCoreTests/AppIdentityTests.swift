@@ -28,6 +28,20 @@ import Foundation
         #expect(AppIdentity.legacyBundleIdentifiers.first == "io.github.edgardmello.forel")
     }
 
+    @Test func updateUsesOnlyCaiporaPackagesForTheReleaseAndMac() {
+        let oldForel = "Forel-v1.4.0-darwin-arm64.dmg"
+        #expect(AppIdentity.preferredUpdateDiskImage(in: [oldForel], tag: "v1.4.0", architecture: "arm64") == nil)
+
+        let arm = "Caipora-v2.1.0-darwin-arm64.dmg"
+        let intel = "Caipora-v2.1.0-darwin-x86_64.dmg"
+        let universal = "Caipora-v2.1.0-darwin-universal.dmg"
+        let canonical = "Caipora-v2.1.0.dmg"
+        #expect(AppIdentity.preferredUpdateDiskImage(in: [intel, arm, canonical], tag: "v2.1.0", architecture: "arm64") == canonical)
+        #expect(AppIdentity.preferredUpdateDiskImage(in: [arm, universal], tag: "v2.1.0", architecture: "arm64") == universal)
+        #expect(AppIdentity.preferredUpdateDiskImage(in: [intel, arm], tag: "v2.1.0", architecture: "arm64") == arm)
+        #expect(AppIdentity.preferredUpdateDiskImage(in: [intel, "Caipora-v2.0.0.dmg"], tag: "v2.1.0", architecture: "arm64") == nil)
+    }
+
     @Test func forkLabelIsNotAPrerelease() {
         #expect(ReleaseVersion.compare("1.3.5-fork", "1.3.5") == .orderedSame)
         #expect(ReleaseVersion.isNewer("v1.3.6", than: "1.3.5-fork"))

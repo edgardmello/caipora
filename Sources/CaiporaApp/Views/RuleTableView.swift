@@ -31,6 +31,7 @@ struct RuleTableView: View {
     /// For Move to / Copy to in the context menu.
     let otherFolders: [WatchedFolder]
     let onEdit: (Rule) -> Void
+    let onEditJSON: (Rule) -> Void
     let onReview: (Rule) -> Void
     let onExplain: (Rule) -> Void
     let onDelete: ([Rule]) -> Void
@@ -244,6 +245,7 @@ struct RuleTableView: View {
     private func ruleMenu(_ targets: [Rule]) -> some View {
         if targets.count == 1, let rule = targets.first {
             Button("Edit…") { onEdit(rule) }
+            Button("Edit as JSON…") { onEditJSON(rule) }
             if model.aiSettings.enabled {
                 Button("Review with AI…") { onReview(rule) }
                 Button("Explain with AI…") { onExplain(rule) }
@@ -307,12 +309,89 @@ struct RuleTableView: View {
     }
 }
 
+struct RuleContextActions: View {
+    @EnvironmentObject var model: AppModel
+    let targets: [Rule]
+    let otherFolders: [WatchedFolder]
+    let onEdit: (Rule) -> Void
+    let onEditJSON: (Rule) -> Void
+    let onReview: (Rule) -> Void
+    let onDelete: ([Rule]) -> Void
+    var onExplain: ((Rule) -> Void)? = nil
+
+    var body: some View {
+        if targets.count == 1, let rule = targets.first {
+            Button("Edit…") { onEdit(rule) }
+            Button("Edit as JSON…") { onEditJSON(rule) }
+            if model.aiSettings.enabled {
+                Button("Review with AI…") { onReview(rule) }
+                if let onExplain {
+                    Button("Explain with AI…") { onExplain(rule) }
+                }
+            }
+            Divider()
+            Button("Move Up") { move(rule, by: -1) }
+            Button("Move Down") { move(rule, by: 1) }
+            let sets = model.folderRuleSets.filter { $0.set.id != rule.ruleSetId }
+            if !sets.isEmpty {
+                Menu("Move to Set") {
+                    ForEach(sets) { link in
+                        Button(link.set.name) { model.moveRule(rule, intoSet: link.set.id) }
+                    }
+                }
+            }
+            if rule.ruleSetId != nil {
+                Button("Remove from Set") { model.moveRule(rule, intoSet: nil) }
+            }
+            Divider()
+            Button("Duplicate") { model.duplicateRule(rule) }
+            Button("Copy Share Link") { model.copyShareLink(for: rule) }
+            if !otherFolders.isEmpty {
+                Menu("Move to") {
+                    ForEach(otherFolders, id: \.id) { folder in
+                        Button((folder.path as NSString).lastPathComponent) {
+                            model.moveRule(rule, toFolder: folder.id)
+                        }
+                    }
+                }
+                Menu("Copy to") {
+                    ForEach(otherFolders, id: \.id) { folder in
+                        Button((folder.path as NSString).lastPathComponent) {
+                            model.duplicateRule(rule, toFolder: folder.id)
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button(rule.enabled ? "Disable" : "Enable") { model.toggleRule(rule, enabled: !rule.enabled) }
+            Divider()
+            Button("Delete…", role: .destructive) { onDelete(targets) }
+        } else if !targets.isEmpty {
+            Button("Enable") { model.setRulesEnabled(targets, true) }
+            Button("Disable") { model.setRulesEnabled(targets, false) }
+            Divider()
+            Button("Group in New Set…") {
+                model.selectedRuleIds = Set(targets.map(\.id))
+                model.startNewRuleSet()
+            }
+            Button("Duplicate \(targets.count) Rules") { targets.forEach { model.duplicateRule($0) } }
+            Button("Delete \(targets.count) Rules…", role: .destructive) { onDelete(targets) }
+        }
+    }
+
+    private func move(_ rule: Rule, by step: Int) {
+        model.selectedRuleIds = [rule.id]
+        model.moveSelectedRule(by: step)
+    }
+}
+
 /// Right-hand inspector: what the selected rule does and how it has been
 /// doing, with the common actions on it. Without a single selection it says so.
 struct RuleInspector: View {
     @EnvironmentObject var model: AppModel
     let rules: [Rule]
     let onEdit: (Rule) -> Void
+    let onEditJSON: (Rule) -> Void
 
     /// Read from the model rather than passed in, so the inspector follows
     /// every selection change, including ⌘-clicks that add to it.
@@ -351,7 +430,7 @@ struct RuleInspector: View {
                         Button {
                             onEdit(rule)
                         } label: {
-                            Label("Edit", systemImage: "pencil")
+                            Label("Edit", systemImage: "pencil").onAccent()
                         }
                         .buttonStyle(.borderedProminent)
 
@@ -361,6 +440,14 @@ struct RuleInspector: View {
                             Label("Share Link", systemImage: "link")
                         }
                         .buttonStyle(.bordered)
+
+                        Button {
+                            onEditJSON(rule)
+                        } label: {
+                            Label("Edit as JSON…", systemImage: "curlybraces").labelStyle(.iconOnly)
+                        }
+                        .buttonStyle(.bordered)
+                        .help("Edit as JSON…")
                     }
                 }
                 .padding(14)
@@ -434,7 +521,7 @@ enum RuleSummary {
         default: joiner = String(localized: " and ")
         }
         let text = terms.joined(separator: joiner)
-        return rule.conditionMatch == .none && rule.conditionGroups.count > 1 ? String(localized: "None of: \(text)") : text
+        return rule.conditionMatch == .none ? String(localized: "None of: \(text)") : text
     }
 
     static func actions(_ rule: Rule) -> String {

@@ -53,6 +53,18 @@ import Foundation
         #expect(ContentExtractor.ExtractionCache.lookup(key) == nil)
     }
 
+    @Test func captureInDestinationDoesNotForceReadingAnUnrelatedDocument() throws {
+        let dir = TempDir()
+        let file = try textFile(dir, "notes.txt", "IPTU 2026")
+        let rule = makeRule(name: "IPTU", conditions: [
+            makeCondition(.contents, .matchesRegex, #"IPTU (?<ano>\d+)"#),
+            makeCondition(.extension_, .is, "pdf")
+        ], actions: [makeAction(.sortIntoSubfolder, .object(["subfolder": .string("{ano}")]))])
+        #expect(RuleEngine.previewFile(path: file, depth: 0, rules: [rule], root: dir.path) == nil)
+        #expect(RuleEngine.run(path: file, depth: 0, rules: [rule], batchId: "b", root: dir.path).matched.isEmpty)
+        #expect(try ContentExtractor.ExtractionCache.lookup(cacheKey(file)) == nil)
+    }
+
     @Test func dryRunDoesNotReadContentsWhenExtensionRulesTheFileOut() throws {
         let dir = TempDir()
         let file = try textFile(dir, "notes.txt", "IPTU 2026")

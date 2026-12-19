@@ -23,6 +23,7 @@ import AppKit
 @MainActor
 enum AppIcons {
     static let appIcon: NSImage? = loadImage("AppIcon")
+    static let menuBarGlyphSize = NSSize(width: 24, height: 20)
 
     /// A brand glyph for the menu bar, 24 × 20 pt. The bundle carries it in
     /// black with alpha at 1x, 2x and 3x; the three go into one image at the
@@ -31,11 +32,10 @@ enum AppIcons {
     /// a system symbol.
     static func menuBarGlyph(paused: Bool) -> NSImage? {
         let name = paused ? "caipora-paused-template" : "caipora-active-template"
-        let pointSize = NSSize(width: 24, height: 20)
-        let image = NSImage(size: pointSize)
+        let image = NSImage(size: menuBarGlyphSize)
         for scale in [1, 2, 3] {
             guard let url = resourceURL("\(name)@\(scale)x"), let bitmap = NSImageRep(contentsOf: url) as? NSBitmapImageRep else { continue }
-            bitmap.size = pointSize
+            bitmap.size = menuBarGlyphSize
             image.addRepresentation(bitmap)
         }
         return image.representations.isEmpty ? nil : image

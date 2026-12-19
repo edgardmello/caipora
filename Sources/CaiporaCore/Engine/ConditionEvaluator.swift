@@ -31,6 +31,9 @@ public enum ConditionEvaluator {
 
         case .extension_:
             let ext = url.pathExtension.lowercased()
+            if condition.operator == .matchesRegex {
+                return matchString(.matchesRegex, ext, condition.value, caseInsensitive: true)
+            }
             let value = condition.value.trimmingPrefix(while: { $0 == "." }).lowercased()
             return matchString(condition.operator, ext, value)
 
@@ -215,25 +218,41 @@ public enum ConditionEvaluator {
 
     // MARK: - Named captures
 
-    /// Values of the named groups (`(?<year>\d{4})`) a matching regex
+    static func regexPattern(_ condition: Condition) -> String {
+        if condition.kind == .spotlightMetadata {
+            return SpotlightMetadataCondition.parse(condition.value)?.value ?? ""
+        }
+        return condition.value
+    }
+
+    /// The first match determines both the captured values and whether an
+    /// AI draft matched only a zero-width assertion on a particular file.
+    static func regexMatch(_ condition: Condition, path: String) -> (text: String, match: NSTextCheckingResult)? {
+        guard condition.operator == .matchesRegex,
+              let re = try? NSRegularExpression(pattern: regexPattern(condition).precomposedStringWithCanonicalMapping,
+                                                options: condition.kind == .extension_ ? [.caseInsensitive] : TextCase(condition).regexOptions) else { return nil }
+        for raw in regexHaystacks(condition, path: path) {
+            let text = raw.precomposedStringWithCanonicalMapping
+            if let match = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) { return (text, match) }
+        }
+        return nil
+    }
+
+    /// Values of named groups in a matching regular expression
     /// condition captured from the file, keyed by group name. Actions use
     /// them as `{year}` tokens. Only `matches regex` conditions capture;
     /// a condition whose regex doesn't match captures nothing.
     static func namedCaptures(_ condition: Condition, path: String) -> [String: String] {
         guard condition.operator == .matchesRegex else { return [:] }
-        let names = captureGroupNames(in: condition.value)
-        guard !names.isEmpty,
-              let re = try? NSRegularExpression(pattern: condition.value, options: TextCase(condition).regexOptions) else { return [:] }
-        for haystack in regexHaystacks(condition, path: path) {
-            guard let match = re.firstMatch(in: haystack, range: NSRange(haystack.startIndex..., in: haystack)) else { continue }
-            var captures: [String: String] = [:]
-            for name in names {
-                guard let range = Range(match.range(withName: name), in: haystack) else { continue }
-                captures[name] = String(haystack[range]).trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            return captures
+        let names = captureGroupNames(in: regexPattern(condition))
+        guard !names.isEmpty, let (haystack, match) = regexMatch(condition, path: path) else { return [:] }
+        var captures: [String: String] = [:]
+        for name in names {
+            guard let range = Range(match.range(withName: name), in: haystack) else { continue }
+            let value = String(haystack[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !value.isEmpty { captures[name] = value }
         }
-        return [:]
+        return captures
     }
 
     /// Group names declared in a pattern, e.g. `["year", "owner"]` for
@@ -256,6 +275,9 @@ public enum ConditionEvaluator {
         case .filePath: return [path]
         case .contents: return ContentExtractor.extract(path: path).text.map { [$0] } ?? []
         case .finderComment: return FinderTags.readComment(path).map { [$0] } ?? []
+        case .spotlightMetadata:
+            guard let field = SpotlightMetadataCondition.parse(condition.value) else { return [] }
+            return spotlightMetadata(path: path, key: field.key).map { [$0] } ?? []
         case .tags: return FinderTags.read(path).map { tagName($0).lowercased() }
         case .downloadedFromWebsite: return DownloadMetadata.websiteURLs(path)
         case .rawWhereFromMetadata: return DownloadMetadata.whereFroms(path)
@@ -515,8 +537,9 @@ public enum ConditionEvaluator {
         case .startsWith: return h.hasPrefix(n)
         case .endsWith: return h.hasSuffix(n)
         case .matchesRegex:
-            guard let re = try? NSRegularExpression(pattern: needle, options: text.regexOptions) else { return false }
-            return re.firstMatch(in: haystack, range: NSRange(haystack.startIndex..., in: haystack)) != nil
+            guard let re = try? NSRegularExpression(pattern: needle.precomposedStringWithCanonicalMapping, options: text.regexOptions) else { return false }
+            let normalized = haystack.precomposedStringWithCanonicalMapping
+            return re.firstMatch(in: normalized, range: NSRange(normalized.startIndex..., in: normalized)) != nil
         default:
             return false
         }
@@ -527,6 +550,9 @@ public enum ConditionEvaluator {
     /// such as `Name is invoice` working while allowing exclusions copied from
     /// Finder, such as `Name is not Desktop.ini`, to compare the intended name.
     private static func matchName(_ operator_: Operator, url: URL, _ needle: String, caseInsensitive: Bool = false) -> Bool {
+        if operator_ == .matchesRegex {
+            return matchString(.matchesRegex, url.deletingPathExtension().lastPathComponent, needle, caseInsensitive: caseInsensitive)
+        }
         let text = TextCase(caseInsensitive: caseInsensitive)
         let stem = text.fold(url.deletingPathExtension().lastPathComponent)
         let fullName = text.fold(url.lastPathComponent)

@@ -38,10 +38,10 @@ struct AISettingsPane: View {
             CaiporaCard {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Write scripts and review rules with AI")
+                        Text("Create and edit rules with AI")
                             .font(.headline)
                             .foregroundStyle(Color.primary)
-                        Text("Adds Generate Code to script actions, Review with AI to the rule editor and the rule list's right-click menu, and Ask AI (write or explain a rule) to the rule list's toolbar and the editor. They run only when you press them.")
+                        Text("Describe a new rule, request changes, review suggestions or generate a script. AI only runs when you ask.")
                             .font(.subheadline)
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -69,43 +69,50 @@ struct AISettingsPane: View {
                             .labelsHidden()
                             .fixedSize()
                         }
-                        row("Address") {
-                            CaiporaTextField(placeholder: "https://…/v1", text: baseURLBinding)
-                        }
-                        row("Model") {
-                            HStack(spacing: 6) {
-                                CaiporaTextField(placeholder: "Model ID", text: modelBinding)
-                                Button {
-                                    showingModels = true
-                                } label: {
-                                    Image(systemName: "chevron.up.chevron.down")
-                                }
-                                .help("Choose from the models this service offers")
-                                .accessibilityLabel("Choose a model")
-                                .popover(isPresented: $showingModels, arrowEdge: .bottom) {
-                                    AIModelListPopover(
-                                        settings: model.aiSettings,
-                                        apiKey: apiKey,
-                                        selected: model.aiSettings.model
-                                    ) { id in
-                                        model.updateAISettings { $0.model = id }
-                                        showingModels = false
+                        if let cli = model.aiSettings.provider.cli {
+                            row("Model") {
+                                CaiporaTextField(placeholder: localized("CLI default"), text: modelBinding)
+                            }
+                            CLILoginView(cli: cli).id(cli)
+                        } else {
+                            row("Address") {
+                                CaiporaTextField(placeholder: "https://…/v1", text: baseURLBinding)
+                            }
+                            row("Model") {
+                                HStack(spacing: 6) {
+                                    CaiporaTextField(placeholder: "Model ID", text: modelBinding)
+                                    Button {
+                                        showingModels = true
+                                    } label: {
+                                        Image(systemName: "chevron.up.chevron.down")
+                                    }
+                                    .help("Choose from the models this service offers")
+                                    .accessibilityLabel("Choose a model")
+                                    .popover(isPresented: $showingModels, arrowEdge: .bottom) {
+                                        AIModelListPopover(
+                                            settings: model.aiSettings,
+                                            apiKey: apiKey,
+                                            selected: model.aiSettings.model
+                                        ) { id in
+                                            model.updateAISettings { $0.model = id }
+                                            showingModels = false
+                                        }
                                     }
                                 }
                             }
-                        }
-                        row("API key") {
-                            HStack {
-                                SecureField("Paste your API key", text: $apiKey)
-                                    .textFieldStyle(.roundedBorder)
-                                    .onSubmit(saveKey)
-                                Button(keySaved ? "Saved" : "Save", action: saveKey)
-                                    .disabled(keySaved)
+                            row("API key") {
+                                HStack {
+                                    SecureField("Paste your API key", text: $apiKey)
+                                        .textFieldStyle(.roundedBorder)
+                                        .onSubmit(saveKey)
+                                    Button(keySaved ? "Saved" : "Save", action: saveKey)
+                                        .disabled(keySaved)
+                                }
                             }
-                        }
-                        if let url = model.aiSettings.provider.keyPageURL {
-                            Link("Get an API key…", destination: url)
-                                .font(.subheadline)
+                            if let url = model.aiSettings.provider.keyPageURL {
+                                Link("Get an API key…", destination: url)
+                                    .font(.subheadline)
+                            }
                         }
                     }
                     .padding(14)
@@ -119,7 +126,7 @@ struct AISettingsPane: View {
                                 Text("Remember reviews")
                                     .font(.headline)
                                     .foregroundStyle(Color.primary)
-                                Text("Caipora keeps, on this Mac, what you asked for in each Review with AI, the suggestions you applied or turned down, your replies and the rule you saved. New reviews of similar rules send the most relevant of these along, so the AI follows your preferences and reuses what worked.")
+                                Text("Caipora keeps review goals, suggestions, decisions, replies and rules on this Mac. Earlier reviews are history only. The current Test takes priority.")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -167,17 +174,13 @@ struct AISettingsPane: View {
 
                 SectionLabel(title: "Privacy")
                 CaiporaCard {
-                    Text("""
-                    When you press Generate Code, Caipora sends your description, the script language, your macOS version, \
-                    and the names of the command-line tools installed on this Mac (such as exiftool or ffmpeg), so the \
-                    script uses commands that work here. Generate Code never sends file names, paths, file contents, or your rules.
-
-                    When you press Review with AI, Caipora sends that rule (its conditions, actions, folder paths and scripts, \
-                    with upload passwords removed), the watched folder's path, the folder's other rules and your macOS \
-                    version, the goal you describe for the rule, and, when you apply suggestions or reply to the AI, the ones you chose and what you wrote. With Remember reviews on, it also sends what you decided in up to four similar earlier reviews: their goals, the titles of the suggestions you applied or turned down, your replies and the rules you saved, which can include other folders' paths. It never sends the names or contents of your files.
-
-                    The API key is kept in your Keychain. Read a generated script or a suggested rule before saving: it runs with your permissions.
-                    """)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Generate Code sends your description, script language, macOS version and installed tool names.")
+                        Text("AI rule requests include the draft, scripts, folder path, system and tool information, your request and replies. Upload passwords are removed.")
+                        Text("You confirm example names and optional text excerpts before sending. Test results can include captures beyond the excerpts and planned paths. Each draft can trigger up to three corrections.")
+                        Text("Analyze also shares other rules in this folder and, if enabled, up to four earlier reviews, which may include paths from other folders.")
+                        Text("API keys stay in Keychain. Command-line tools manage sign-in. Check rules and scripts before saving. They run with your permissions.")
+                    }
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -187,8 +190,8 @@ struct AISettingsPane: View {
             }
         }
         .onAppear(perform: loadKey)
-        .onChange(of: model.aiSettings.provider) { _ in loadKey() }
-        .onChange(of: apiKey) { _ in keySaved = apiKey == AIKeychain.key(for: model.aiSettings.provider.rawValue) && !apiKey.isEmpty }
+        .onChange(of: model.aiSettings.provider) { loadKey() }
+        .onChange(of: apiKey) { keySaved = !apiKey.isEmpty && apiKey == AIKeychain.key(for: model.aiSettings.provider) }
     }
 
     private func exportReviews() {
@@ -238,12 +241,12 @@ struct AISettingsPane: View {
     }
 
     private func loadKey() {
-        apiKey = AIKeychain.key(for: model.aiSettings.provider.rawValue)
+        apiKey = AIKeychain.key(for: model.aiSettings.provider)
         keySaved = !apiKey.isEmpty
     }
 
     private func saveKey() {
-        if AIKeychain.setKey(apiKey, for: model.aiSettings.provider.rawValue) {
+        if AIKeychain.setKey(apiKey, for: model.aiSettings.provider) {
             keySaved = !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         } else {
             model.alertTitle = "Couldn't save the API key"
@@ -274,6 +277,54 @@ struct AISettingsPane: View {
 
     private var modelBinding: Binding<String> {
         Binding(get: { model.aiSettings.model }, set: { value in model.updateAISettings { $0.model = value } })
+    }
+}
+
+private struct CLILoginView: View {
+    let cli: AICommandLine
+    @State private var attempt = 0
+    @State private var checking = true
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if checking {
+                    ProgressView().controlSize(.small)
+                    Text("Checking login…")
+                } else if problem == nil {
+                    Label(cli == .codex ? "ChatGPT connected" : "Claude connected", systemImage: "checkmark.circle")
+                        .foregroundStyle(CaiporaTheme.success)
+                } else {
+                    Label("Check CLI setup", systemImage: "exclamationmark.triangle")
+                }
+                Spacer()
+                Button("Check Again") { attempt += 1 }
+                    .disabled(checking)
+            }
+            if let path = cli.executable {
+                Text(path).font(.caption.monospaced()).textSelection(.enabled)
+            }
+            if let problem {
+                Text(problem).foregroundStyle(CaiporaTheme.danger).textSelection(.enabled)
+            }
+            Text("Uses the CLI signed in on this Mac. Requests go to its provider and count toward your plan limits. No API key is needed here.")
+                .foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .fixedSize(horizontal: false, vertical: true)
+        .task(id: attempt) {
+            checking = true
+            problem = nil
+            do {
+                try await cli.checkLogin()
+            } catch let error as ScriptGenerationError {
+                problem = error.message
+            } catch {
+                if !Task.isCancelled { problem = error.localizedDescription }
+            }
+            checking = false
+        }
     }
 }
 

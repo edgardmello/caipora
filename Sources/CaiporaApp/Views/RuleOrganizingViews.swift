@@ -418,9 +418,11 @@ struct SuggestOrderSheet: View {
                 Spacer()
                 Button("Close", action: onClose)
                     .buttonStyle(.bordered)
-                Button("Apply Order") {
+                Button {
                     previousOrder = model.rules.map(\.id)
                     model.reorderRules(suggested.map(\.id))
+                } label: {
+                    Text("Apply Order").onAccent()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isAlreadyInOrder)
@@ -537,11 +539,13 @@ struct DailyInboxSheet: View {
                 Button("Cancel", action: onClose)
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
-                Button("Set Up Inbox") {
+                Button {
                     guard let source else { return }
                     if model.setUpDailyInbox(source: source, inboxName: inboxName, days: days, choices: resolvedChoices) != nil {
                         onClose()
                     }
+                } label: {
+                    Text("Set Up Inbox").onAccent()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(source == nil || inboxName.trimmingCharacters(in: .whitespaces).isEmpty)

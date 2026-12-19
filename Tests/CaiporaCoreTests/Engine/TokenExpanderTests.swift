@@ -28,16 +28,22 @@ struct TokenExpanderTests {
         #expect(result == "2026-03-05")
     }
 
-    @Test func leavesUnknownTokensUntouched() throws {
+    @Test func missingTokensRequireAValueOrDefault() throws {
         let dir = TempDir()
         let file = dir.file("report.txt")
 
-        let result = try TokenExpander.expand("{not_a_token}", path: file)
-
-        #expect(result == "{not_a_token}")
+        #expect(throws: TokenExpanderError.self) { try TokenExpander.expand("{not_a_token}", path: file) }
+        #expect(throws: TokenExpanderError.self) { try TokenExpander.expand("Report-{client", path: file) }
+        #expect(try TokenExpander.expand("{client|Unknown}", path: file) == "Unknown")
+        #expect(TokenExpander.unknownTokens(in: "{client|Unknown}").isEmpty)
+        let preferred = try TokenExpander.$captures.withValue(["client": "Acme"]) {
+            try TokenExpander.expand("{client|Unknown}", path: file)
+        }
+        #expect(preferred == "Acme")
+        #expect(try TokenExpander.expand("{name}", path: "/tmp/{client}.txt") == "{client}")
     }
 
-    @Test func unknownTokensAreThoseCaiporaLeavesAsTyped() {
+    @Test func unknownTokensExcludeBuiltInsAndEmbeddedPatterns() {
         #expect(TokenExpander.unknownTokens(in: "{year}-{month}-{day}/{name}.{extension}").isEmpty)
         #expect(TokenExpander.unknownTokens(in: "{date}/{date}/{today}") == ["{date}", "{today}"])
         #expect(TokenExpander.unknownTokens(in: "{client}", captureNames: ["client"]).isEmpty)

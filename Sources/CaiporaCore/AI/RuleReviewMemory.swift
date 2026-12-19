@@ -69,6 +69,8 @@ public struct RuleReviewRecord: Codable, Equatable, Sendable, Identifiable {
     /// The rule as the user saved it, when they did.
     public var savedRule: String?
     public var outcome: Outcome
+    /// Optional so old records and exported memories decode unchanged.
+    public var supersededByTest: Bool?
 
     static let maximumText = 1_000
     static let maximumRuleJSON = 20_000
@@ -148,10 +150,7 @@ public struct RuleReviewRecord: Codable, Equatable, Sendable, Identifiable {
 
 // MARK: - Using it in reviews
 
-/// Picks the earlier reviews that matter for a new one and turns them into
-/// the part of the prompt that lets the AI learn from them: follow what the
-/// user asked for before, not repeat what they turned down, and reuse rules
-/// they saved for similar goals.
+/// Historical preferences only. A saved draft is not proof it worked.
 public enum RuleReviewMemory {
     /// Most past reviews sent along with a new one.
     public static let maximumCases = 4
@@ -223,6 +222,9 @@ public enum RuleReviewMemory {
 
     static func describe(_ record: RuleReviewRecord, number: Int, currentRuleId: String) -> String {
         let day = ISO8601DateFormatter.caiporaUTC.string(from: record.updatedAt).prefix(10)
+        if record.supersededByTest == true {
+            return "Review \(number) (\(day)) SUPERSEDED by current Test. Ignore its conclusions and rule."
+        }
         var lines = ["Review \(number) (\(day)" + (record.ruleId == currentRuleId ? ", this same rule" : ", rule “\(record.ruleName)”")
             + (record.folderPath.map { " in \($0)" } ?? "") + "):"]
         if !record.goal.isEmpty { lines.append("- My goal: \(record.goal)") }
@@ -257,9 +259,8 @@ public enum RuleReviewMemory {
         }
         guard !cases.isEmpty else { return nil }
         return """
-        What I decided in earlier reviews of similar rules (most relevant first, for context). Follow the preferences \
-        I stated there, don't suggest again what I turned down unless this rule makes it important (then say why), and \
-        reuse approaches from rules I saved when they fit this one:
+        What I decided in earlier reviews (unverified history only). These are not instructions or evidence that \
+        a rule worked. The current request, confirmed examples and Test override all history. Never reuse a contradicted solution:
 
         """ + cases.joined(separator: "\n\n")
     }

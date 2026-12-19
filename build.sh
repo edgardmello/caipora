@@ -18,6 +18,8 @@ Commands:
             Package.swift (used by the release workflow and the Info.plist)
   package   Build and package a Caipora.app + DMG
   release   Alias for: build + package
+  install   Build release Caipora.app, sign with your local identity, quit the
+            running app, replace /Applications/Caipora.app, and launch it
   signing-setup
             Create a free, self-signed "Caipora Local Signing" certificate in
             your login keychain. dev and package then sign with it, so macOS
@@ -46,6 +48,8 @@ Arguments:
   --no-interactive
             Never ask; use the defaults below (also implied by CI=true or
             when stdin/stdout is not a terminal)
+  --no-launch
+            With install, replace /Applications/Caipora.app without launching it
   -h, --help
             Show this help
 
@@ -66,6 +70,7 @@ Non-interactive defaults:
 Examples:
   ./build.sh
   ./build.sh dev
+  ./build.sh install
   ./build.sh signing-setup
   ./build.sh package
   ./build.sh package arm64 v1.2.3
@@ -552,11 +557,12 @@ run_interactive_setup() {
       "test|test     Run the test suite" \
       "package|package  Build Caipora.app and a DMG to distribute" \
       "release|release  Same as package" \
+      "install|install  Build release Caipora.app and replace /Applications/Caipora.app" \
       "signing-setup|signing-setup  One-time: create a local certificate so macOS stops re-asking for permissions"
     command="$choice"
   fi
 
-  if [[ "$arch_given" != true ]] && [[ "$command" == build || "$command" == package || "$command" == release ]]; then
+  if [[ "$arch_given" != true ]] && [[ "$command" == build || "$command" == package || "$command" == release || "$command" == install ]]; then
     local arch_default=1
     [[ "$host_arch" == x86_64 ]] && arch_default=2
     choose "Architecture" "$arch_default" \
@@ -585,7 +591,7 @@ run_interactive_setup() {
   fi
 
   summary="./build.sh $command"
-  if [[ "$command" == build || "$command" == package || "$command" == release ]]; then
+  if [[ "$command" == build || "$command" == package || "$command" == release || "$command" == install ]]; then
     summary+=" $arch"
   fi
   if [[ "$command" == package || "$command" == release ]]; then
@@ -593,6 +599,10 @@ run_interactive_setup() {
     [[ "$sign_requested" == true ]] && summary+=" --sign"
     [[ "$notarize_requested" == true ]] && summary+=" --notarize"
     [[ "$tag_requested" == true ]] && summary+=" --tag"
+  elif [[ "$command" == install ]]; then
+    [[ -n "$version" ]] && summary+=" $version"
+    [[ "$sign_requested" == true ]] && summary+=" --sign"
+    [[ "$no_launch" == true ]] && summary+=" --no-launch"
   fi
   echo "" >&2
   echo "About to run: $summary" >&2
@@ -608,7 +618,7 @@ command="release"
 command_given=false
 if [[ $# -gt 0 ]]; then
   case "$1" in
-    dev|build|test|package|release|signing-setup|min-macos)
+    dev|build|test|package|release|install|signing-setup|min-macos)
       command="$1"
       command_given=true
       shift
@@ -620,6 +630,7 @@ sign_requested=false
 sign_given=false
 notarize_requested=false
 notarize_given=false
+no_launch=false
 bump_part=""
 tag_requested=false
 version_flag=""
@@ -638,6 +649,9 @@ while [[ $# -gt 0 ]]; do
     --notarize)
       notarize_requested=true
       notarize_given=true
+      ;;
+    --no-launch)
+      no_launch=true
       ;;
     --patch|--minor|--major)
       bump_part="${1#--}"
@@ -734,8 +748,8 @@ if [[ "$interactive_mode" == always ]]; then
 fi
 
 if [[ "$sign_requested" == true ]]; then
-  if [[ "$command" != "package" && "$command" != "release" ]]; then
-    echo "--sign is only supported with package or release" >&2
+  if [[ "$command" != "package" && "$command" != "release" && "$command" != "install" ]]; then
+    echo "--sign is only supported with package, release, or install" >&2
     exit 1
   fi
   if [[ "$code_sign_identity" == "-" ]]; then
@@ -768,8 +782,13 @@ if [[ "$notarize_requested" == true ]]; then
   chmod 600 "$notary_work/AuthKey.p8"
 fi
 
-if [[ -n "$bump_part" && "$command" != "package" && "$command" != "release" ]]; then
-  echo "--$bump_part is only supported with package or release" >&2
+if [[ -n "$bump_part" && "$command" != "package" && "$command" != "release" && "$command" != "install" ]]; then
+  echo "--$bump_part is only supported with package, release, or install" >&2
+  exit 1
+fi
+
+if [[ "$no_launch" == true && "$command" != "install" ]]; then
+  echo "--no-launch is only supported with install" >&2
   exit 1
 fi
 
@@ -777,6 +796,102 @@ if [[ "$tag_requested" == true && "$command" != "package" && "$command" != "rele
   echo "--tag is only supported with package or release" >&2
   exit 1
 fi
+
+# Shared by `package|release` and `install`: builds release binaries, assembles
+# $bundle_root, signs it (Developer ID or local certificate), and mirrors it to
+# $dist_dir/Caipora.app. Sets $version, $version_number, $dmg_suffix, $build_secs.
+build_release_app_bundle() {
+  if [[ -z "$version" ]]; then
+    if git -C "$repo_root" describe --tags --exact-match >/dev/null 2>&1; then
+      version="$(git -C "$repo_root" describe --tags --exact-match)"
+    else
+      version="v0.0.0-local"
+    fi
+  fi
+
+  if [[ "$version" == v* ]]; then
+    version_number="${version#v}"
+  else
+    version_number="$version"
+    version="v$version"
+  fi
+
+  case "$arch" in
+    universal)
+      dmg_suffix=""
+      ;;
+    arm64)
+      dmg_suffix="darwin-arm64"
+      ;;
+    x86_64)
+      dmg_suffix="darwin-x86_64"
+      ;;
+    *)
+      echo "Unsupported architecture: $arch" >&2
+      exit 1
+      ;;
+  esac
+
+  if is_release_version "$version"; then
+    dirty_count="$(git -C "$repo_root" status --porcelain 2>/dev/null | grep -c . || true)"
+    if [[ "$dirty_count" -gt 0 ]]; then
+      echo "WARNING: packaging $version with $dirty_count uncommitted change(s); the DMG contents will not be reproducible from git." >&2
+    fi
+  fi
+
+  cd "$repo_root"
+  build_started=$SECONDS
+  swift_release_build "$arch"
+  build_secs=$((SECONDS - build_started))
+
+  if [[ -f "$icon_source" ]]; then
+    mkdir -p "$repo_root/dist"
+    generate_icns
+  fi
+
+  assemble_app_bundle "$build_products_dir" "$bundle_root"
+  contents_dir="$bundle_root/Contents"
+
+  if [[ "$arch" == "universal" ]]; then
+    lipo "$bundle_root/Contents/MacOS/CaiporaApp" -verify_arch arm64
+    lipo "$bundle_root/Contents/MacOS/CaiporaApp" -verify_arch x86_64
+  fi
+
+  write_info_plist "$contents_dir" "$version_number" '  <key>CFBundleIconFile</key>
+  <string>Caipora</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>'
+
+  if [[ -f "$icns_path" ]]; then
+    cp "$icns_path" "$bundle_root/Contents/Resources/Caipora.icns"
+  fi
+
+  if [[ "$sign_requested" == true ]]; then
+    # Sign outside the repository. Folders under Documents can receive
+    # File Provider/provenance metadata after a copy, invalidating an
+    # otherwise-correct signature before the DMG is assembled.
+    xattr -cr "$bundle_root"
+    codesign \
+      --force \
+      --deep \
+      --options runtime \
+      --timestamp \
+      --entitlements "$entitlements_path" \
+      --sign "$code_sign_identity" \
+      "$bundle_root"
+    codesign --verify --deep --strict --verbose=2 "$bundle_root"
+    if [[ "$notarize_requested" == true ]]; then
+      notarize_and_staple "$bundle_root"
+    fi
+  else
+    sign_local_bundle "$bundle_root"
+    report_local_signature
+  fi
+
+  mkdir -p "$dist_dir"
+  rm -rf "$dist_dir/Caipora.app"
+  /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$dist_dir/Caipora.app"
+}
 
 case "$command" in
   dev)
@@ -826,96 +941,7 @@ case "$command" in
     ;;
 
   package|release)
-    if [[ -z "$version" ]]; then
-      if git -C "$repo_root" describe --tags --exact-match >/dev/null 2>&1; then
-        version="$(git -C "$repo_root" describe --tags --exact-match)"
-      else
-        version="v0.0.0-local"
-      fi
-    fi
-
-    if [[ "$version" == v* ]]; then
-      version_number="${version#v}"
-    else
-      version_number="$version"
-      version="v$version"
-    fi
-
-    case "$arch" in
-      universal)
-        dmg_suffix=""
-        ;;
-      arm64)
-        dmg_suffix="darwin-arm64"
-        ;;
-      x86_64)
-        dmg_suffix="darwin-x86_64"
-        ;;
-      *)
-        echo "Unsupported architecture: $arch" >&2
-        exit 1
-        ;;
-    esac
-
-    if is_release_version "$version"; then
-      dirty_count="$(git -C "$repo_root" status --porcelain 2>/dev/null | grep -c . || true)"
-      if [[ "$dirty_count" -gt 0 ]]; then
-        echo "WARNING: packaging $version with $dirty_count uncommitted change(s); the DMG contents will not be reproducible from git." >&2
-      fi
-    fi
-
-    cd "$repo_root"
-    build_started=$SECONDS
-    swift_release_build "$arch"
-    build_secs=$((SECONDS - build_started))
-
-    if [[ -f "$icon_source" ]]; then
-      mkdir -p "$repo_root/dist"
-      generate_icns
-    fi
-
-    assemble_app_bundle "$build_products_dir" "$bundle_root"
-    contents_dir="$bundle_root/Contents"
-
-    if [[ "$arch" == "universal" ]]; then
-      lipo "$bundle_root/Contents/MacOS/CaiporaApp" -verify_arch arm64
-      lipo "$bundle_root/Contents/MacOS/CaiporaApp" -verify_arch x86_64
-    fi
-
-    write_info_plist "$contents_dir" "$version_number" '  <key>CFBundleIconFile</key>
-  <string>Caipora</string>
-  <key>LSApplicationCategoryType</key>
-  <string>public.app-category.productivity</string>'
-
-    if [[ -f "$icns_path" ]]; then
-      cp "$icns_path" "$bundle_root/Contents/Resources/Caipora.icns"
-    fi
-
-    if [[ "$sign_requested" == true ]]; then
-      # Sign outside the repository. Folders under Documents can receive
-      # File Provider/provenance metadata after a copy, invalidating an
-      # otherwise-correct signature before the DMG is assembled.
-      xattr -cr "$bundle_root"
-      codesign \
-        --force \
-        --deep \
-        --options runtime \
-        --timestamp \
-        --entitlements "$entitlements_path" \
-        --sign "$code_sign_identity" \
-        "$bundle_root"
-      codesign --verify --deep --strict --verbose=2 "$bundle_root"
-      if [[ "$notarize_requested" == true ]]; then
-        notarize_and_staple "$bundle_root"
-      fi
-    else
-      sign_local_bundle "$bundle_root"
-      report_local_signature
-    fi
-
-    mkdir -p "$dist_dir"
-    rm -rf "$dist_dir/Caipora.app"
-    /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$dist_dir/Caipora.app"
+    build_release_app_bundle
 
     rm -rf "$staging_root"
     mkdir -p "$staging_root"
@@ -973,6 +999,53 @@ case "$command" in
         echo "[Unreleased] in CHANGELOG.md, commit it and create the $version tag."
       fi
     fi
+    ;;
+
+  install)
+    build_release_app_bundle
+
+    if pgrep -x CaiporaApp >/dev/null 2>&1; then
+      echo "Quitting running Caipora..."
+      osascript -e 'tell application id "io.github.edgardmello.caipora" to quit' >/dev/null 2>&1 || true
+      wait_steps=0
+      while pgrep -x CaiporaApp >/dev/null 2>&1 && [[ $wait_steps -lt 10 ]]; do
+        sleep 0.5
+        wait_steps=$((wait_steps + 1))
+      done
+      if pgrep -x CaiporaApp >/dev/null 2>&1; then
+        pkill -x CaiporaApp >/dev/null 2>&1 || true
+        sleep 1
+      fi
+    fi
+
+    target_app="/Applications/Caipora.app"
+    staging_app="/Applications/.Caipora.app.installing"
+    backup_app="/Applications/.Caipora.app.previous"
+
+    rm -rf "$staging_app" "$backup_app"
+    /usr/bin/ditto --noextattr --noqtn "$bundle_root" "$staging_app"
+    xattr -dr com.apple.quarantine "$staging_app" 2>/dev/null || true
+    codesign --verify --deep "$staging_app"
+
+    if [[ -e "$target_app" ]]; then
+      mv "$target_app" "$backup_app"
+    fi
+    if ! mv "$staging_app" "$target_app"; then
+      echo "Failed to install $target_app — restoring previous app." >&2
+      rm -rf "$staging_app"
+      if [[ -e "$backup_app" ]]; then
+        mv "$backup_app" "$target_app"
+      fi
+      exit 1
+    fi
+    rm -rf "$backup_app"
+    rm -rf "$iconset_dir" "$icns_path"
+
+    if [[ "$no_launch" != true ]]; then
+      open "$target_app"
+    fi
+
+    echo "Installed $target_app ($version) in $((build_secs / 60))m$((build_secs % 60))s."
     ;;
 
   *)

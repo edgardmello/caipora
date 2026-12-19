@@ -146,9 +146,14 @@ private struct RulesMenuCommands: View {
             .disabled(!hasFolder)
         Button("New Rule Set…") { model.startNewRuleSet() }
             .keyboardShortcut("n", modifiers: [.command, .option])
+        Button("New Rule from JSON…") { model.startNewRuleFromJSON() }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
             .disabled(!hasFolder)
         Button("Edit Rule…") { model.editSelectedRule() }
             .keyboardShortcut("o", modifiers: .command)
+            .disabled(model.selectedRule == nil)
+        Button("Edit Rule as JSON…") { model.editSelectedRuleAsJSON() }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
             .disabled(model.selectedRule == nil)
         Button("Move Up") { model.moveSelectedRule(by: -1) }
             .keyboardShortcut(.upArrow, modifiers: [.control, .command])

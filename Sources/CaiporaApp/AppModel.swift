@@ -153,8 +153,24 @@ final class AppModel: ObservableObject {
         try AppIdentity.prepareAppSupportDirectory(root: appSupportRoot)
     }
 
+    /// `-CaiporaDataDirectory <path>` on the command line points the app at
+    /// another data folder, for demos and screenshot runs. Nothing of the
+    /// user's own profile is read or changed then: no legacy folder is
+    /// looked for under the given root.
     static var appSupportRoot: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let override = Self.dataDirectoryOverride {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+
+    private static var dataDirectoryOverride: String? {
+        UserDefaults.standard.string(forKey: "CaiporaDataDirectory").flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Whether the app is running on such a folder instead of the user's.
+    static var usesIsolatedDataDirectory: Bool {
+        dataDirectoryOverride != nil
     }
 
     init(appSupport: URL) throws {
@@ -1361,6 +1377,8 @@ final class AppModel: ObservableObject {
 
     /// Set to open the rule editor on a new rule (from the rule palette).
     @Published var pendingNewRule: Rule?
+    /// Set to open the JSON creator sheet for the target folder.
+    @Published var pendingNewRuleFromJSONFolderId: String?
 
     func startNewRule(named name: String, inFolder folderId: String) {
         if selectedFolderId != folderId {
@@ -1376,6 +1394,13 @@ final class AppModel: ObservableObject {
     func startNewRule() {
         guard let folderId = selectedFolderId else { return }
         startNewRule(named: "New Rule", inFolder: folderId)
+    }
+
+    /// Opens the JSON creator sheet for a new rule in the selected folder.
+    func startNewRuleFromJSON() {
+        guard let folderId = selectedFolderId else { return }
+        detailRoute = .rules
+        pendingNewRuleFromJSONFolderId = folderId
     }
 
     // MARK: - Rule selection
@@ -1395,11 +1420,19 @@ final class AppModel: ObservableObject {
 
     /// Set to open the rule editor on a rule (Return, ⌘O).
     @Published var pendingEditRule: Rule?
+    /// Set to open the JSON editor sheet on a rule (⇧⌘O).
+    @Published var pendingEditRuleAsJSON: Rule?
 
     func editSelectedRule() {
         guard let rule = selectedRule else { return }
         detailRoute = .rules
         pendingEditRule = rule
+    }
+
+    func editSelectedRuleAsJSON() {
+        guard let rule = selectedRule else { return }
+        detailRoute = .rules
+        pendingEditRuleAsJSON = rule
     }
 
     /// Moves the selected rule one step in execution order (up: -1, down: +1):

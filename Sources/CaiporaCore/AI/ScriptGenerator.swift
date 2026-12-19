@@ -16,9 +16,10 @@
 
 import Foundation
 
-/// A chat-completions service that writes scripts from a description. All
-/// of them speak the OpenAI-compatible `/chat/completions` format.
+/// AI features can use a local CLI session or a chat-completions endpoint.
 public enum AIProvider: String, CaseIterable, Codable, Sendable {
+    case codexCLI = "codex_cli"
+    case claudeCode = "claude_code"
     case deepseek
     /// Alibaba Cloud Model Studio (Bailian), pay-as-you-go, international.
     case alibabaSingapore = "alibaba_singapore"
@@ -29,6 +30,8 @@ public enum AIProvider: String, CaseIterable, Codable, Sendable {
 
     public var label: String {
         switch self {
+        case .codexCLI: return "Codex CLI"
+        case .claudeCode: return "Claude Code"
         case .deepseek: return "DeepSeek"
         case .alibabaSingapore: return "Alibaba Model Studio (Singapore)"
         case .alibabaBeijing: return "Alibaba Model Studio (Beijing)"
@@ -41,7 +44,7 @@ public enum AIProvider: String, CaseIterable, Codable, Sendable {
         case .deepseek: return "https://api.deepseek.com"
         case .alibabaSingapore: return "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
         case .alibabaBeijing: return "https://dashscope.aliyuncs.com/compatible-mode/v1"
-        case .custom: return ""
+        case .custom, .codexCLI, .claudeCode: return ""
         }
     }
 
@@ -49,7 +52,7 @@ public enum AIProvider: String, CaseIterable, Codable, Sendable {
         switch self {
         case .deepseek: return "deepseek-flash"
         case .alibabaSingapore, .alibabaBeijing: return "qwen-plus"
-        case .custom: return ""
+        case .custom, .codexCLI, .claudeCode: return ""
         }
     }
 
@@ -59,12 +62,12 @@ public enum AIProvider: String, CaseIterable, Codable, Sendable {
         case .deepseek: return URL(string: "https://platform.deepseek.com/api_keys")
         case .alibabaSingapore: return URL(string: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key")
         case .alibabaBeijing: return URL(string: "https://bailian.console.aliyun.com/?tab=model#/api-key")
-        case .custom: return nil
+        case .custom, .codexCLI, .claudeCode: return nil
         }
     }
 }
 
-/// Settings for "Generate Code". Off until the user turns it on; the API key
+/// Settings for AI features. Off until the user turns them on. The API key
 /// lives in the Keychain, not here.
 public struct AISettings: Codable, Equatable, Sendable {
     public var enabled: Bool
@@ -320,6 +323,17 @@ public enum ScriptGenerator {
         apiKey: String,
         session: URLSession = .shared
     ) async throws -> String {
+        if let cli = settings.provider.cli {
+            let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { throw ScriptGenerationError("Describe what the script should do.") }
+            let prompt = systemPrompt(language: language, tools: availableTools(), macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString)
+            let answer = try await cli.complete(messages: [
+                .init(role: "system", content: prompt), .init(role: "user", content: trimmed)
+            ], model: settings.model)
+            let script = stripCodeFences(answer)
+            guard !script.isEmpty else { throw ScriptGenerationError("The service returned an empty script.") }
+            return script
+        }
         let request = try request(description: description, language: language, settings: settings, apiKey: apiKey)
         let data: Data
         let response: URLResponse

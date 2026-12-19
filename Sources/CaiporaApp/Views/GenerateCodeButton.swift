@@ -140,7 +140,7 @@ private struct GenerateCodePopover: View {
         guard !isGenerating else { return }
         error = nil
         let description = prompt
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
+        let apiKey = AIKeychain.key(for: settings.provider)
         task = Task {
             do {
                 let script = try await ScriptGenerator.generate(
@@ -156,7 +156,7 @@ private struct GenerateCodePopover: View {
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
             }
-            task = nil
+            if !Task.isCancelled { task = nil }
         }
     }
 }

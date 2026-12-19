@@ -121,7 +121,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// a warning under the toggle instead of letting it silently report on.
     private func repairLoginItemRegistrationIfNeeded() {
         guard let model else { return }
-        guard model.wantsLaunchAtLogin, LoginItem.isPackagedApp, !LoginItem.isEnabled else { return }
+        // A demo profile (`-CaiporaDataDirectory`) is never registered: it
+        // isn't the user's Caipora.
+        guard model.wantsLaunchAtLogin, LoginItem.isPackagedApp,
+              !AppModel.usesIsolatedDataDirectory, !LoginItem.isEnabled else { return }
         LoginItem.setEnabled(true)
     }
 
@@ -140,6 +143,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The launch's "open application" event is still the current one here.
         launchedInBackground = !Self.isInteractiveLaunch(NSAppleEventManager.shared().currentAppleEvent)
+
+        // `-CaiporaAppearance light|dark` pins the appearance, for screenshots.
+        switch UserDefaults.standard.string(forKey: "CaiporaAppearance") {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
 
         if warnAndQuitIfRunningFromDiskImage() {
             return

@@ -61,7 +61,28 @@ struct EventLogView: View {
 
     var body: some View {
         let events = self.events
-        Group {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                FilterField(prompt: "Filter by file, rule or message", text: $searchText)
+                Picker("Show", selection: $filter) {
+                    ForEach(Filter.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+
+                Menu {
+                    Button("Clear Event Log…", role: .destructive) { isConfirmingClear = true }
+                } label: {
+                    Label("Event Log Actions", systemImage: "ellipsis.circle")
+                }
+                .labelStyle(.iconOnly)
+                .help("Clear Event Log")
+                .disabled(model.eventLog.entries().isEmpty)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
             if events.isEmpty {
                 emptyState
             } else {
@@ -79,31 +100,6 @@ struct EventLogView: View {
                 .foregroundStyle(Color.secondary)
                 .padding(.vertical, 6)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                ActivityTabPicker()
-
-                Picker("Show", selection: $filter) {
-                    ForEach(Filter.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-
-                Menu {
-                    Button("Clear Event Log…", role: .destructive) { isConfirmingClear = true }
-                } label: {
-                    Label("Event Log Actions", systemImage: "ellipsis.circle")
-                }
-                .help("Clear Event Log")
-                .disabled(model.eventLog.entries().isEmpty)
-            }
-        }
-        .searchable(
-            text: $searchText,
-            placement: .toolbar,
-            prompt: "Filter by file, rule or message"
-        )
         .confirmationDialog("Clear the event log?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
             Button("Clear Event Log", role: .destructive) { model.eventLog.clear() }
             Button("Cancel", role: .cancel) {}

@@ -32,10 +32,10 @@ struct ReviewRuleButton: View {
             Button {
                 showing = true
             } label: {
-                Label("Review with AI…", systemImage: "sparkles")
+                Label(rule.actions.isEmpty && !model.rules.contains { $0.id == rule.id } ? "Create with AI…" : "Edit with AI…", systemImage: "sparkles")
             }
             .buttonStyle(.bordered)
-            .help("\(model.aiSettings.provider.label) checks this rule and suggests better ways to do the same")
+            .help("Describe a rule or review suggestions before saving")
             .sheet(isPresented: $showing) {
                 RuleReviewSheet(
                     rule: rule,
@@ -71,13 +71,20 @@ struct RuleReviewSheet: View {
     let onClose: () -> Void
     @EnvironmentObject private var model: AppModel
 
-    private enum Phase { case analyzing, editing, replying }
+    private enum Phase { case preparing, analyzing, editing, replying }
 
     @State private var goal = ""
     @State private var review: RuleReview?
     @State private var reviewConversation: RuleReviewConversation?
-    @State private var edit: RuleEdit?
-    @State private var editConversation: RuleReviewConversation?
+    @State private var tested: TestedRuleDraft?
+    @State private var files: [RuleSample] = []
+    @State private var textChoice: Bool?
+    @State private var approved: RuleSamples?
+    @State private var confirmingSend = false
+    @State private var confirmingForget = false
+    @State private var analyzeFirst = false
+    @State private var attempt = 1
+    @State private var superseded: [RuleReviewRecord] = []
     /// Whether the rule the service wrote is on screen (instead of the
     /// suggestions it was written from).
     @State private var showingEdit = false
@@ -93,21 +100,42 @@ struct RuleReviewSheet: View {
     /// How many earlier reviews went along with the analysis.
     @State private var pastReviewCount = 0
 
+    private var creating: Bool { rule.actions.isEmpty && !model.rules.contains { $0.id == rule.id } }
+    private var hasGoal: Bool { !goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var subtitle: String {
+        if showingEdit {
+            return String(localized: "\(settings.provider.label) prepared a draft. Review it before saving.")
+        }
+        if creating {
+            return String(localized: "\(settings.provider.label) will draft a new, disabled rule.")
+        }
+        return String(localized: "\(settings.provider.label) can edit or review “\(rule.name)”.")
+    }
+
     private var chosenSuggestions: [RuleReviewSuggestion] {
         review?.suggestions.filter { chosen.contains($0.id) } ?? []
     }
 
-    private var canReply: Bool {
-        phase == nil && (showingEdit ? editConversation != nil : reviewConversation != nil)
+    private var canReply: Bool { phase == nil && (showingEdit ? tested != nil : reviewConversation != nil) }
+    private var nested: Set<String> { RuleEngine.nestedWatchedFolders(under: folderPath ?? "", in: model.folders) }
+    private var includeText: Bool {
+        if let textChoice { return textChoice }
+        let request = goal.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        if ["sem ler", "sem leitura", "sem conteudo", "names only", "name only", "so pelo nome", "so por nome", "apenas nome", "apenas pelo nome", "somente pelo nome"].contains(where: request.contains) { return false }
+        if RuleSamples.readsContent(rule) { return true }
+        return ["conteudo", "contents", "texto", "text layer", "ocr", "iptu", "boleto", "contrato", "inscricao", "invoice"].contains(where: request.contains)
+    }
+
+    private var canSend: Bool {
+        let positives = files.filter(\.shouldMatch).count
+        return (2...5).contains(positives) && files.count - positives <= 2 && folderPath != nil
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ViewHeader(
-                title: showingEdit ? "Suggested Rule" : "Review with AI",
-                subtitle: showingEdit
-                    ? String(localized: "\(settings.provider.label) rewrote “\(rule.name.isEmpty ? "this rule" : rule.name)” with \(appliedCount) suggestion\(appliedCount == 1 ? "" : "s")")
-                    : String(localized: "\(settings.provider.label) checks “\(rule.name.isEmpty ? "this rule" : rule.name)” and suggests improvements"),
+                title: showingEdit ? "Suggested Rule" : (creating ? "Create with AI" : "Edit with AI"),
+                subtitle: subtitle,
                 systemImage: showingEdit ? "curlybraces" : "sparkles"
             )
 
@@ -125,22 +153,15 @@ struct RuleReviewSheet: View {
                     Text(progressText(phase))
                         .font(.callout)
                         .foregroundStyle(Color.primary)
-                    Text("This can take up to a minute.")
+                    Text(phase == .preparing ? "Reading examples on this Mac…" : "Each request can take up to three minutes.")
                         .font(.subheadline)
                         .foregroundStyle(Color.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if showingEdit, let edit {
+            } else if showingEdit, let tested {
                 VStack(alignment: .leading, spacing: 10) {
                     if let lastReply { youSaid(lastReply) }
-                    if let explanation = edit.explanation {
-                        Text(explanation)
-                            .font(.callout)
-                            .foregroundStyle(Color.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
-                    }
-                    RuleJSONView(rule: edit.rule)
+                    TestedRuleView(draft: tested)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
             } else if let review {
@@ -157,10 +178,9 @@ struct RuleReviewSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                         }
                         if pastReviewCount > 0 {
-                            Label("Took \(pastReviewCount) similar earlier review\(pastReviewCount == 1 ? "" : "s") into account", systemImage: "clock.arrow.circlepath")
+                            Label("Earlier reviews (history only): \(pastReviewCount)", systemImage: "clock.arrow.circlepath")
                                 .font(.subheadline)
                                 .foregroundStyle(Color.secondary)
-                                .help("What you applied, turned down, replied and saved in those reviews went along, so the AI can follow your preferences and reuse what worked")
                         }
                         if let lastReply { youSaid(lastReply) }
                         ReviewResultView(review: review, chosen: $chosen)
@@ -169,7 +189,8 @@ struct RuleReviewSheet: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                goalForm
+                ScrollView { goalForm.padding(.trailing, 6) }
+                    .frame(maxHeight: .infinity)
             }
 
             if canReply {
@@ -192,12 +213,27 @@ struct RuleReviewSheet: View {
                 }
             }
 
-            Text(model.rememberReviews
-                 ? "Sends this rule (conditions, actions, folder paths and scripts, without upload passwords), the watched folder's path, its other rules, the goal you describe, your replies and what you decided in similar earlier reviews — never the names or contents of your files. Reviews are remembered on this Mac (Settings → AI)."
-                 : "Sends this rule (conditions, actions, folder paths and scripts, without upload passwords), the watched folder's path, its other rules, the goal you describe and your replies — never the names or contents of your files.")
-                .font(.caption)
-                .foregroundStyle(Color.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Sends the request, draft, scripts, folder path, tool names, selected examples and Test results. Upload passwords are removed.")
+                if !creating && !showingEdit {
+                    Text(model.rememberReviews
+                         ? "Analyze also sends other rules in this folder and relevant earlier reviews. Reviews are remembered on this Mac."
+                         : "Analyze also sends other rules in this folder.")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            if !superseded.isEmpty {
+                DisclosureGroup("Superseded by Test: \(superseded.count)") {
+                    ForEach(superseded, id: \.id) { item in
+                        Text("\(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · \(item.ruleName) · \(item.goal)")
+                            .lineLimit(1).help(item.goal).textSelection(.enabled)
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
 
             if let estimate = requestSizeEstimate {
                 Label(estimate, systemImage: "arrow.up.forward.circle")
@@ -209,13 +245,28 @@ struct RuleReviewSheet: View {
             Divider().overlay(CaiporaTheme.divider)
 
             HStack {
-                if showingEdit, phase == nil {
-                    Button("Back to Suggestions") {
+                if phase == nil, showingEdit {
+                    Button(review == nil ? "Back to Request" : "Back to Suggestions") {
                         showingEdit = false
+                        tested = nil
+                        if review == nil { approved = nil; record = nil }
                         lastReply = nil
+                        replyText = ""
                         error = nil
                     }
                     .buttonStyle(.bordered)
+                } else if phase == nil, review != nil {
+                    Button("Back to Request") {
+                        review = nil
+                        reviewConversation = nil
+                        record = nil
+                        approved = nil
+                        error = nil
+                        lastReply = nil
+                        replyText = ""
+                    }
+                } else if phase == nil, model.rememberedReviewCount > 0 {
+                    Button("Clear Review History…") { confirmingForget = true }
                 }
                 Spacer()
                 if phase != nil {
@@ -229,25 +280,37 @@ struct RuleReviewSheet: View {
                     Button("Close", action: onClose)
                         .buttonStyle(.bordered)
                         .keyboardShortcut(.cancelAction)
-                    if showingEdit, let edit {
-                        Button("Use This Rule") {
+                    if showingEdit, let tested {
+                        Button {
+                            do { try approved?.checkFiles() } catch { report(error); return }
                             remember { $0.finish(.used) }
-                            onEdited(edit, appliedCount, model.rememberReviews ? record?.id : nil)
+                            onEdited(tested.edit, appliedCount, model.rememberReviews ? record?.id : nil)
+                        } label: {
+                            Text("Use This Rule").onAccent()
                         }
                             .buttonStyle(.borderedProminent)
+                            .disabled(!tested.test.passed)
                             .help("Load this rule into the editor, where you can check it, test it and save it")
                     } else {
                         if review == nil {
-                            Button("Analyze", action: analyze)
-                                .buttonStyle(.borderedProminent)
-                                .keyboardShortcut(.defaultAction)
+                            if !creating { Button("Analyze") { confirm(analyze: true) }.disabled(!canSend) }
+                            Button {
+                                confirm(analyze: false)
+                            } label: {
+                                Text(creating ? "Draft Rule" : "Draft Changes").onAccent()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(!hasGoal || !canSend)
                         } else {
                             Button("Analyze Again", action: analyze)
                                 .buttonStyle(.bordered)
                                 .help("Analyze the rule again from the start, with the same goal")
                         }
                         if let review, !review.suggestions.isEmpty {
-                            Button(chosen.count > 1 ? "Apply \(chosen.count) Suggestions" : "Apply Suggestion", action: applyChosen)
+                            Button(action: { writeDraft(applyingSuggestions: true) }) {
+                                Text(chosen.count > 1 ? "Apply \(chosen.count) Suggestions" : "Apply Suggestion").onAccent()
+                            }
                                 .buttonStyle(.borderedProminent)
                                 .disabled(chosen.isEmpty)
                                 .opacity(chosen.isEmpty ? 0.5 : 1)
@@ -258,35 +321,64 @@ struct RuleReviewSheet: View {
             }
         }
         .padding(22)
-        .frame(width: 720, height: 640)
+        .frame(width: 760, height: 660)
         .background(CaiporaTheme.background)
+        .alert("Send examples to \(RuleReviewer.serviceHost(settings))?", isPresented: $confirmingSend) {
+            Button("Cancel", role: .cancel) {}
+            Button("Send and Test", action: startConfirmed)
+        } message: {
+            Text(confirmationMessage)
+        }
+        .alert("Delete all saved AI reviews on this Mac?", isPresented: $confirmingForget) {
+            Button("Cancel", role: .cancel) {}
+            Button("Forget Reviews", role: .destructive) {
+                model.forgetReviews()
+                superseded = []
+                record = nil
+            }
+        } message: {
+            Text("This permanently removes all remembered goals, replies and review decisions for every folder.")
+        }
         .onDisappear { task?.cancel() }
     }
 
-    /// Before the first analysis: what the rule should achieve, in the
-    /// user's own words. Optional; without it the service works the goal
-    /// out from the rule.
+    /// A description is required for drafting, optional for analysis.
     private var goalForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What should this rule achieve?")
                 .font(.headline)
                 .foregroundStyle(Color.primary)
-            Text("Optional. Describing the goal gives the AI more context to judge the rule and suggest better ways to get there. Leave it empty and it works the goal out from the rule.")
+            Text(creating
+                 ? "Describe which files to match and what to do with them. You can refine the draft and test it in the editor."
+                 : "Describe a change and choose Draft Changes, or choose Analyze to see suggestions first. Analysis also works without a description.")
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("e.g. “file bank statements by year and keep only the PDFs; never delete anything”", text: $goal, axis: .vertical)
                 .lineLimit(3...6)
                 .textFieldStyle(.roundedBorder)
-            Spacer(minLength: 0)
+            Divider().padding(.vertical, 4)
+            if let folderPath {
+                RuleSamplePicker(root: folderPath, suggest: { loadExamples() }, select: { loadExamples(paths: $0, shouldMatch: $1) },
+                                 files: $files, includeText: Binding(get: { includeText }, set: { value in
+                    if files.isEmpty { textChoice = value }
+                    else if value != includeText { loadExamples(refreshWithText: value) }
+                }))
+                if !files.isEmpty && !canSend {
+                    Text("Choose 2–5 matches and up to 2 non-matches.").foregroundStyle(.secondary)
+                }
+            } else {
+                Text("The watched folder is unavailable.").foregroundStyle(CaiporaTheme.danger)
+            }
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func progressText(_ phase: Phase) -> String {
         switch phase {
+        case .preparing: return String(localized: "Preparing examples…")
         case .analyzing: return String(localized: "Analyzing the rule with \(settings.provider.label)…")
-        case .editing: return String(localized: "\(settings.provider.label) is writing the rule with \(chosen.count) suggestion\(chosen.count == 1 ? "" : "s")…")
+        case .editing: return String(localized: "Drafting and testing · Attempt \(attempt) of 4")
         case .replying: return String(localized: "\(settings.provider.label) is considering your reply…")
         }
     }
@@ -305,27 +397,104 @@ struct RuleReviewSheet: View {
     /// Where the next request goes and about how big it is, so it's clear
     /// what leaves the Mac and what the service bills before pressing.
     private var requestSizeEstimate: String? {
+        if settings.provider.cli != nil {
+            return String(localized: "Uses your \(settings.provider.label) login on this Mac. Plan limits apply.")
+        }
         let host = RuleReviewer.serviceHost(settings)
-        let conversation = (showingEdit ? editConversation : reviewConversation)
-            ?? (try? RuleReviewer.reviewConversation(rule: rule, folderPath: folderPath, otherRules: otherRules, goal: goal))
+        let conversation: RuleReviewConversation?
+        if showingEdit { conversation = tested?.conversation }
+        else if review == nil && (creating || hasGoal) {
+            conversation = try? RuleReviewer.draftConversation(rule: rule, folderPath: folderPath, creating: creating, goal: goal)
+        } else {
+            conversation = reviewConversation ?? (try? RuleReviewer.reviewConversation(rule: rule, folderPath: folderPath, otherRules: otherRules, goal: goal))
+        }
         guard let conversation else { return nil }
-        let tokens = conversation.estimatedTokens
+        let tokens = conversation.estimatedTokens + (showingEdit || review != nil ? 0 : files.reduce(0) { $0 + ($1.excerpt?.count ?? 0) / 4 })
         return String(localized: "Goes to \(host) (\(settings.model)): about \(tokens.formatted()) tokens per request, billed by your AI service.")
     }
 
+    private func loadExamples(paths: [String]? = nil, shouldMatch: Bool = true, refreshWithText: Bool? = nil) {
+        guard let root = folderPath, phase == nil else { return }
+        let text = refreshWithText ?? includeText, nested = nested, goal = goal, rule = rule
+        let previous = files
+        if let paths, Set(previous.map(\.path) + paths).count > 7 {
+            error = String(localized: "Choose 2–5 matches and up to 2 non-matches.")
+            return
+        }
+        phase = .preparing
+        error = nil
+        task = Task {
+            defer { if !Task.isCancelled { phase = nil; task = nil } }
+            do {
+                let work = Task.detached(priority: .userInitiated) {
+                    if refreshWithText != nil {
+                        return try previous.map {
+                            try RuleSamples.read($0.path, root: root, nested: nested, includeText: text, shouldMatch: $0.shouldMatch)
+                        }
+                    }
+                    if let paths {
+                        let additions = try paths.map {
+                            try RuleSamples.read($0, root: root, nested: nested, includeText: text, shouldMatch: shouldMatch)
+                        }
+                        return previous.filter { !paths.contains($0.path) } + additions
+                    }
+                    return try RuleSamples.suggest(for: rule, goal: goal, root: root, nested: nested, includeText: text)
+                }
+                let selected = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                try Task.checkCancellation()
+                textChoice = text
+                files = selected
+            } catch { report(error) }
+        }
+    }
+
+    private var confirmationMessage: String {
+        let mode = includeText
+            ? String(localized: "Names and up to 3,000 characters per file, including PDF/OCR text.")
+            : String(localized: "Names only. Document text is off.")
+        let names = files.map { ($0.shouldMatch ? "✓ " : "× ") + $0.relativeName }.joined(separator: "\n")
+        let loop = String(localized: "Includes local Test results, captures and planned paths. Each draft can trigger up to three automatic corrections.")
+        return [mode, names, loop].joined(separator: "\n\n")
+    }
+
+    private func confirm(analyze: Bool) {
+        guard phase == nil, canSend else { return }
+        analyzeFirst = analyze
+        confirmingSend = true
+    }
+
+    private func startConfirmed() {
+        guard let root = folderPath else { return }
+        do {
+            approved = try RuleSamples(root: root, nested: nested, includeText: includeText, files: files)
+            if analyzeFirst { analyze() } else { writeDraft() }
+        } catch { report(error) }
+    }
+
+    private func history(for samples: RuleSamples) async throws -> [RuleReviewRecord] {
+        let records = model.relevantPastReviews(for: rule, folderPath: folderPath, goal: goal, excluding: record?.id)
+        let original = rule
+        let work = Task.detached(priority: .userInitiated) { try samples.checkedHistory(records, for: original) }
+        let checked = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+        try Task.checkCancellation()
+        for (before, after) in zip(records, checked) where before != after { model.rememberReview(after) }
+        superseded = checked.filter { $0.supersededByTest == true }
+        return checked
+    }
+
     private func analyze() {
-        guard phase == nil else { return }
+        guard phase == nil, let approved else { return }
         error = nil
         lastReply = nil
         phase = .analyzing
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
+        let apiKey = AIKeychain.key(for: settings.provider)
         let rule = rule, folderPath = folderPath, otherRules = otherRules, goal = goal, settings = settings
-        let pastReviews = model.relevantPastReviews(for: rule, folderPath: folderPath, goal: goal, excluding: record?.id)
         task = Task {
             do {
+                let pastReviews = try await history(for: approved)
                 let (result, conversation) = try await RuleReviewer.review(
                     rule: rule, folderPath: folderPath, otherRules: otherRules, goal: goal, pastReviews: pastReviews,
-                    settings: settings, apiKey: apiKey
+                    samples: approved, settings: settings, apiKey: apiKey
                 )
                 guard !Task.isCancelled else { return }
                 show(result, conversation: conversation)
@@ -346,64 +515,73 @@ struct RuleReviewSheet: View {
         chosen = Set(result.suggestions.map(\.id))
     }
 
-    private func applyChosen() {
-        let suggestions = chosenSuggestions
-        guard phase == nil, !suggestions.isEmpty else { return }
+    private func writeDraft(applyingSuggestions: Bool = false, feedback: String? = nil) {
+        let suggestions = applyingSuggestions ? chosenSuggestions : []
+        guard phase == nil, let approved, feedback != nil || !suggestions.isEmpty || hasGoal else { return }
         error = nil
         phase = .editing
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
-        let rule = rule, folderPath = folderPath, goal = goal, settings = settings
+        attempt = 1
+        let apiKey = AIKeychain.key(for: settings.provider)
+        let isNew = creating
         task = Task {
+            defer { if !Task.isCancelled { phase = nil; task = nil } }
             do {
-                let (result, conversation) = try await RuleReviewer.edit(
-                    rule: rule, folderPath: folderPath, suggestions: suggestions, goal: goal, settings: settings, apiKey: apiKey
-                )
-                guard !Task.isCancelled else { return }
-                edit = result
-                editConversation = conversation
-                appliedCount = suggestions.count
-                remember { $0.propose(result, chosen: suggestions) }
-                lastReply = nil
+                let conversation: RuleReviewConversation
+                if let feedback, let tested {
+                    conversation = try tested.replying(feedback)
+                } else if applyingSuggestions {
+                    conversation = try RuleReviewer.editConversation(rule: rule, folderPath: folderPath, suggestions: suggestions, goal: goal)
+                } else {
+                    if !isNew { _ = try await history(for: approved) }
+                    conversation = try RuleReviewer.draftConversation(rule: rule, folderPath: folderPath, creating: isNew, goal: goal)
+                }
+                let result = try await RuleReviewer.testedDraft(rule: rule, conversation: conversation, samples: approved,
+                                                                settings: settings, apiKey: apiKey) { number in
+                    await MainActor.run { if !Task.isCancelled { attempt = number } }
+                }
+                try Task.checkCancellation()
+                tested = result
+                if feedback == nil { appliedCount = suggestions.count }
+                if record == nil {
+                    record = RuleReviewRecord(rule: rule, folderPath: folderPath, goal: goal, review: RuleReview(summary: "", suggestions: []))
+                }
+                remember {
+                    if let feedback { $0.addReply(feedback) }
+                    $0.propose(result.edit, chosen: feedback == nil ? suggestions : nil)
+                    $0.supersededByTest = result.test.passed ? nil : true
+                }
+                lastReply = feedback
+                replyText = ""
                 showingEdit = true
-            } catch {
-                report(error)
-            }
-            if !Task.isCancelled { phase = nil; task = nil }
+            } catch { report(error) }
         }
     }
 
     private func sendReply() {
         let feedback = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canReply, !feedback.isEmpty,
-              let conversation = showingEdit ? editConversation : reviewConversation else { return }
+        guard canReply, !feedback.isEmpty else { return }
+        if showingEdit {
+            writeDraft(feedback: feedback)
+            return
+        }
+        guard let conversation = reviewConversation else { return }
         error = nil
         phase = .replying
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
-        let rule = rule, settings = settings
+        let apiKey = AIKeychain.key(for: settings.provider)
         task = Task {
+            defer { if !Task.isCancelled { phase = nil; task = nil } }
             do {
+                try approved?.checkFiles()
                 let (reply, next) = try await RuleReviewer.reply(
                     feedback, to: conversation, rule: rule, settings: settings, apiKey: apiKey
                 )
-                guard !Task.isCancelled else { return }
-                switch reply {
-                case .review(let result):
-                    show(result, conversation: next)
-                    remember { $0.addReply(feedback); $0.update(with: result) }
-                case .edit(let result):
-                    edit = result
-                    editConversation = next
-                    remember { $0.addReply(feedback); $0.propose(result) }
-                case .explain:
-                    // Explanations belong to Ask AI (RuleAssistantSheet).
-                    break
-                }
+                try Task.checkCancellation()
+                guard case .review(let result) = reply else { return }
+                show(result, conversation: next)
+                remember { $0.addReply(feedback); $0.update(with: result) }
                 lastReply = feedback
                 replyText = ""
-            } catch {
-                report(error)
-            }
-            if !Task.isCancelled { phase = nil; task = nil }
+            } catch { report(error) }
         }
     }
 
@@ -555,7 +733,9 @@ struct AIEditNotice: View {
             Image(systemName: "sparkles")
                 .foregroundStyle(CaiporaTheme.accent)
             VStack(alignment: .leading, spacing: 3) {
-                Text("The rule was edited with \(count) AI suggestion\(count == 1 ? "" : "s"). Check it, use Test, then Save — or Undo.")
+                Text(count == 0
+                     ? "AI draft. Review the rule and test it before saving."
+                     : "The rule was edited with \(count) AI suggestion\(count == 1 ? "" : "s"). Check it, use Test, then Save — or Undo.")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Color.primary)
                 if let explanation {

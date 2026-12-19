@@ -23,6 +23,39 @@ import SwiftUI
 func localized(_ key: String) -> String {
     NSLocalizedString(key, comment: "")
 }
+
+struct FilterField: View {
+    let prompt: LocalizedStringKey
+    @Binding var text: String
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { isFocused = true } label: {
+                Label(prompt, systemImage: "magnifyingglass").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("f", modifiers: .command)
+            .foregroundStyle(.secondary)
+
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .focused($isFocused)
+
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Label("Clear filter", systemImage: "xmark.circle.fill").labelStyle(.iconOnly)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(5)
+        .background(CaiporaTheme.surface, in: RoundedRectangle(cornerRadius: 6))
+        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(CaiporaTheme.surfaceBorder).allowsHitTesting(false) }
+    }
+}
+
 import AppKit
 import CaiporaCore
 
@@ -305,7 +338,8 @@ struct AccentColorPicker: View {
                 .frame(width: 22, height: 22)
                 .overlay {
                     if isSelected {
-                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
+                        // The brand's pale Dark Mode swatch needs a dark check.
+                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(preset.onAccent)
                     }
                 }
                 .overlay {

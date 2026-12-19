@@ -76,12 +76,11 @@ final class UpdaterManager: ObservableObject {
     private static let checkInterval: TimeInterval = 12 * 60 * 60
     private static let settingKey = "auto_update_checks"
 
-    /// Fallback for releases that still use the old per-architecture DMG names.
-    private static var archSuffix: String {
+    private static var architecture: String {
         #if arch(arm64)
-        return "darwin-arm64"
+        return "arm64"
         #else
-        return "darwin-x86_64"
+        return "x86_64"
         #endif
     }
 
@@ -101,7 +100,7 @@ final class UpdaterManager: ObservableObject {
         self.db = db
         let stored = try? db.getSetting(Self.settingKey)
         autoCheck = stored.map { $0 != "0" } ?? true
-        if autoCheck {
+        if autoCheck && canCheckForUpdates {
             scheduleAutomaticChecks()
             checkForUpdates()
         }
@@ -115,7 +114,7 @@ final class UpdaterManager: ObservableObject {
             guard newValue != autoCheck else { return }
             autoCheck = newValue
             try? db.setSetting(Self.settingKey, newValue ? "1" : "0")
-            if newValue {
+            if newValue && canCheckForUpdates {
                 scheduleAutomaticChecks()
                 checkForUpdates()
             } else {
@@ -125,14 +124,9 @@ final class UpdaterManager: ObservableObject {
         }
     }
 
-    /// A bare `swift run` executable is not a packaged `.app` — there's no
-    /// Info.plist, so `CFBundleShortVersionString` reads as `nil` and falls
-    /// back to "0", which makes literally any real release look newer. A
-    /// `./build.sh dev` bundle is a real `.app` but is stamped `0.0.0-dev`,
-    /// which has the same problem. Nothing to install in either case (see
-    /// `installUpdate()`'s own check), so just don't check at all.
-    private var canCheckForUpdates: Bool {
-        Bundle.main.bundleURL.pathExtension == "app" && !AppInfo.isDevelopmentBuild
+    /// Only packaged releases using their normal data directory can self-update.
+    var canCheckForUpdates: Bool {
+        Bundle.main.bundleURL.pathExtension == "app" && !AppInfo.isLocalBuild && !AppModel.usesIsolatedDataDirectory
     }
 
     /// `userInitiated` is the Settings pane's "Check Now". A newer release
@@ -144,22 +138,13 @@ final class UpdaterManager: ObservableObject {
         isChecking = true
         Task {
             defer { isChecking = false }
-            guard let release = await Self.fetchLatestRelease() else { return }
+            guard let (release, asset) = await Self.fetchLatestRelease() else { return }
             let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
             let latest = Self.version(of: release)
             guard Self.isNewer(latest, than: current) else {
                 if userInitiated { blockedUpdate = nil }
                 return
             }
-
-            // The release notes/publish step (`action-gh-release`) creates the
-            // GitHub Release and then uploads its .dmg assets — there's a real
-            // window, while a tag's workflow is still running, where the
-            // release is already visible via the API but the matching asset
-            // isn't attached yet. Don't announce an update the user can't
-            // actually download; the next check (or "Check Now") will pick it
-            // up once the asset shows up.
-            guard let asset = Self.preferredDownloadAsset(for: release) else { return }
 
             // Never offer a release this Mac can't launch: installing it
             // would replace a working app with one macOS refuses to open.
@@ -198,7 +183,7 @@ final class UpdaterManager: ObservableObject {
     /// automatic path isn't available (no matching asset, not running from
     /// a packaged .app, install failure).
     func installUpdate() {
-        guard !isInstalling else { return }
+        guard canCheckForUpdates, !isInstalling else { return }
         let appURL = Bundle.main.bundleURL
         guard appURL.pathExtension == "app", let assetURL = pendingAssetURL else {
             openReleasePage()
@@ -230,7 +215,7 @@ final class UpdaterManager: ObservableObject {
     /// time and can lag behind (e.g. a beta published after an alpha that
     /// never got re-flagged as latest) — comparing every release ourselves
     /// can't go stale that way.
-    private static func fetchLatestRelease() async -> GitHubRelease? {
+    private static func fetchLatestRelease() async -> (GitHubRelease, GitHubRelease.Asset)? {
         guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=20") else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -239,7 +224,8 @@ final class UpdaterManager: ObservableObject {
               let releases = try? JSONDecoder().decode([GitHubRelease].self, from: data) else { return nil }
         return releases
             .filter { !$0.draft && !$0.prerelease }
-            .max { lhs, rhs in compareVersions(version(of: lhs), version(of: rhs)) == .orderedAscending }
+            .compactMap { release in preferredDownloadAsset(for: release).map { (release, $0) } }
+            .max { lhs, rhs in compareVersions(version(of: lhs.0), version(of: rhs.0)) == .orderedAscending }
     }
 
     private static func version(of release: GitHubRelease) -> String {
@@ -247,11 +233,9 @@ final class UpdaterManager: ObservableObject {
     }
 
     private static func preferredDownloadAsset(for release: GitHubRelease) -> GitHubRelease.Asset? {
-        let dmgAssets = release.assets.filter { $0.name.hasSuffix(".dmg") }
-        let canonicalName = "Caipora-\(release.tagName).dmg"
-        return dmgAssets.first { $0.name == canonicalName }
-            ?? dmgAssets.first { $0.name.contains("darwin-universal") }
-            ?? dmgAssets.first { $0.name.contains(archSuffix) }
+        guard let name = AppIdentity.preferredUpdateDiskImage(in: release.assets.map(\.name), tag: release.tagName,
+                                                               architecture: architecture) else { return nil }
+        return release.assets.first { $0.name == name }
     }
 
     /// A release without `release.json` predates the file and runs wherever

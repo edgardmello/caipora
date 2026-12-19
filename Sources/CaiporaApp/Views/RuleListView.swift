@@ -20,19 +20,45 @@ import UniformTypeIdentifiers
 import CaiporaCore
 struct RuleListView: View {
     @EnvironmentObject var model: AppModel
-    @State private var editingRule: Rule?
+    /// Present the rule and its undo state together. A separate state read
+    /// in the sheet closure can capture the previous presentation's value.
+    private struct EditorDraft: Identifiable {
+        let rule: Rule
+        var aiEdit: AIEditState? = nil
+        var id: String { rule.id }
+    }
+    private enum JSONDraft: Identifiable {
+        case create(folderId: String)
+        case edit(Rule)
+
+        var id: String {
+            switch self {
+            case .create(let folderId): return "create-\(folderId)"
+            case .edit(let rule): return "edit-\(rule.id)"
+            }
+        }
+    }
+    @State private var editorDraft: EditorDraft?
+    @State private var pendingDraft: EditorDraft?
+    @State private var jsonDraft: JSONDraft?
     /// Ask AI (write or explain a rule), when open.
     @State private var assistantRequest: RuleAssistantRequest?
-    /// Set when the editor opens on a rule Review with AI rewrote from the
-    /// rule list's context menu.
-    @State private var editingAIEdit: AIEditState?
     @State private var reviewingRule: Rule?
     @State private var organizingSheet: RuleOrganizingSheet?
     @State private var searchText = ""
     @State private var isConfirmingDelete = false
     @State private var deletingSet: RuleSetLink?
     @State private var editingSet: RuleSetEditorRequest?
-    @AppStorage("ruleShowsInspector") private var showsInspector = true
+    @State private var isSelectingCards = false
+    @State private var expandedRules: Set<String> = []
+    @State private var ruleToReveal: String?
+    @State private var cardDropIndex: Int?
+    @AppStorage("ruleViewMode") private var viewMode = RuleViewMode.list
+    @AppStorage("ruleShowsInspector") private var showsInspector = false
+
+    private enum RuleViewMode: String {
+        case list, table
+    }
 
     private var selectedFolder: WatchedFolder? {
         model.folders.first { $0.id == model.selectedFolderId }
@@ -81,24 +107,73 @@ struct RuleListView: View {
     var body: some View {
         GeometryReader { proxy in
             content
-                .inspector(isPresented: $showsInspector) {
-                    RuleInspector(rules: model.rules) { rule in
-                        editingRule = rule
+                .inspector(isPresented: Binding(
+                    get: { viewMode == .table && showsInspector },
+                    set: { if viewMode == .table { showsInspector = $0 } }
+                )) {
+                    RuleInspector(rules: model.rules, onEdit: { rule in
+                        editorDraft = EditorDraft(rule: rule)
+                    }, onEditJSON: { rule in
+                        jsonDraft = .edit(rule)
+                    })
+                }
+                .sheet(item: $jsonDraft, onDismiss: {
+                    guard let pendingDraft else { return }
+                    editorDraft = pendingDraft
+                    self.pendingDraft = nil
+                }) { draft in
+                    let folderName = selectedFolder.map { URL(fileURLWithPath: $0.path).lastPathComponent }
+                    switch draft {
+                    case .create(let folderId):
+                        RuleJSONSheet(
+                            mode: .createRule(
+                                folderId: folderId,
+                                folderName: folderName,
+                                onSave: { created in
+                                    try model.saveRule(created, sharingWith: [], unlink: false)
+                                    jsonDraft = nil
+                                },
+                                onOpenInEditor: { parsed in
+                                    pendingDraft = EditorDraft(rule: parsed)
+                                    jsonDraft = nil
+                                }
+                            )
+                        ) { jsonDraft = nil }
+                    case .edit(let rule):
+                        RuleJSONSheet(
+                            mode: .editRule(
+                                rule: rule,
+                                folderName: folderName,
+                                linkedFolderCount: model.linkedFolderCounts[rule.id] ?? 0,
+                                onSave: { updated in
+                                    try model.saveRule(updated, sharingWith: [], unlink: false)
+                                    jsonDraft = nil
+                                },
+                                onOpenInEditor: { parsed in
+                                    pendingDraft = EditorDraft(rule: parsed)
+                                    jsonDraft = nil
+                                }
+                            )
+                        ) { jsonDraft = nil }
                     }
                 }
-                .sheet(item: $editingRule, onDismiss: { editingAIEdit = nil }) { rule in
+                .sheet(item: $editorDraft) { draft in
                     RuleEditorView(
-                        rule: rule,
-                        linkedFolderIds: model.linkedFolderIds(for: rule),
-                        aiEdit: editingAIEdit,
+                        rule: draft.rule,
+                        linkedFolderIds: model.linkedFolderIds(for: draft.rule),
+                        aiEdit: draft.aiEdit,
                         preferredHeight: editorHeight(for: proxy.size.height)
                     ) { saved, destinations, unlink in
                         try model.saveRule(saved, sharingWith: destinations, unlink: unlink)
                     } onClose: {
-                        editingRule = nil
+                        editorDraft = nil
                     }
                 }
-                .sheet(item: $reviewingRule) { rule in
+                .sheet(item: $reviewingRule, onDismiss: {
+                    guard let pendingDraft else { return }
+                    editorDraft = pendingDraft
+                    self.pendingDraft = nil
+                }) { rule in
                     RuleReviewSheet(
                         rule: rule,
                         folderPath: model.folders.first { $0.id == rule.folderId }?.path,
@@ -107,11 +182,9 @@ struct RuleListView: View {
                         onEdited: { edit, count, reviewId in
                             // The rewritten rule opens in the editor, where
                             // it is checked and saved like any other change.
-                            editingAIEdit = AIEditState(previous: rule, edit: edit, count: count, reviewId: reviewId)
+                            let state = AIEditState(previous: rule, edit: edit, count: count, reviewId: reviewId)
+                            pendingDraft = EditorDraft(rule: edit.rule, aiEdit: state)
                             reviewingRule = nil
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                                editingRule = edit.rule
-                            }
                         },
                         onClose: { reviewingRule = nil }
                     )
@@ -157,63 +230,15 @@ struct RuleListView: View {
                         FolderFlowSheet { organizingSheet = nil }
                     }
                 }
-                .toolbar {
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Menu {
-                            Button("New Rule") { model.startNewRule() }
-                            Button("New Rule Set…") { model.startNewRuleSet() }
-                                .help("A named block of rules with a gate. The selected rules go into it.")
-                        } label: {
-                            Label("New Rule", systemImage: "plus")
-                        } primaryAction: {
-                            model.startNewRule()
-                        }
-                        .help("New Rule (⌘N). Hold the arrow for a new rule set (⌥⌘N).")
-                        .disabled(model.selectedFolderId == nil)
-
-                        if model.aiSettings.enabled {
-                            Button {
-                                assistantRequest = RuleAssistantRequest(tab: .create)
-                            } label: {
-                                Label("Ask AI…", systemImage: "sparkles")
-                            }
-                            .help("Describe a rule in plain words and the AI writes it, or have the AI explain a rule in plain words")
-                            .disabled(model.selectedFolderId == nil)
-                        }
-
-                        runNowControl
-
-                        Button {
-                            model.preview()
-                        } label: {
-                            if model.isPreviewing {
-                                HStack(spacing: 6) {
-                                    ProgressView().controlSize(.small)
-                                    Text("Scanning…")
-                                }
-                            } else {
-                                Label("Preview (Dry Run)", systemImage: "eye")
-                            }
-                        }
-                        .disabled(model.selectedFolderId == nil || model.isPreviewing)
-
-                        organizeMenu
-                        importExportMenu
-                        issuesButton
-                        selectionMenu
-                        deleteButton
-                        inspectorToggle
-                    }
+                .onChange(of: model.selectedFolderId) {
+                    expandedRules.removeAll()
+                    isSelectingCards = false
                 }
-                .searchable(
-                    text: $searchText,
-                    placement: .toolbar,
-                    prompt: "Filter rules"
-                )
+                .onChange(of: viewMode) { isSelectingCards = false }
                 .onReceive(model.$pendingNewRule) { rule in
                     guard let rule else { return }
                     model.pendingNewRule = nil
-                    editingRule = rule
+                    editorDraft = EditorDraft(rule: rule)
                 }
                 .onReceive(model.$pendingRuleSetEditor) { request in
                     guard let request else { return }
@@ -242,7 +267,17 @@ struct RuleListView: View {
                 .onReceive(model.$pendingEditRule) { rule in
                     guard let rule else { return }
                     model.pendingEditRule = nil
-                    editingRule = rule
+                    editorDraft = EditorDraft(rule: rule)
+                }
+                .onReceive(model.$pendingNewRuleFromJSONFolderId) { folderId in
+                    guard let folderId else { return }
+                    model.pendingNewRuleFromJSONFolderId = nil
+                    jsonDraft = .create(folderId: folderId)
+                }
+                .onReceive(model.$pendingEditRuleAsJSON) { rule in
+                    guard let rule else { return }
+                    model.pendingEditRuleAsJSON = nil
+                    jsonDraft = .edit(rule)
                 }
                 .onReceive(model.$revealedRuleId) { ruleId in
                     guard let ruleId else { return }
@@ -267,6 +302,8 @@ struct RuleListView: View {
 
     private var content: some View {
         VStack(spacing: 0) {
+            folderHeader
+            Divider()
             if model.selectedFolderId != nil, hasNotices {
                 VStack(alignment: .leading, spacing: 10) {
                     if model.paused {
@@ -288,21 +325,21 @@ struct RuleListView: View {
                 emptyState
             } else if tableRows.isEmpty {
                 ContentUnavailableView.search(text: searchText)
-            } else {
+            } else if viewMode == .table {
                 RuleTableView(
                     rows: tableRows,
                     orderById: orderById,
                     matchHints: matchHints,
                     otherFolders: otherFolders,
-                    onEdit: { editingRule = $0 },
+                    onEdit: { editorDraft = EditorDraft(rule: $0) },
+                    onEditJSON: { jsonDraft = .edit($0) },
                     onReview: { reviewingRule = $0 },
                     onExplain: { assistantRequest = RuleAssistantRequest(tab: .explain, rule: $0) },
-                    onDelete: { targets in
-                        model.selectedRuleIds = Set(targets.map(\.id))
-                        isConfirmingDelete = true
-                    },
+                    onDelete: confirmDelete,
                     onDeleteSet: { deletingSet = $0 }
                 )
+            } else {
+                ruleCards
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -317,8 +354,386 @@ struct RuleListView: View {
         return 0
     }
 
-    /// Brings a rule picked in the rule palette into view: selected in the
-    /// table, with the inspector open on it.
+    private var folderHeader: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let folder = selectedFolder {
+                HStack(spacing: 10) {
+                    Image(systemName: "folder.fill")
+                        .font(.title3)
+                        .foregroundStyle(CaiporaTheme.accent)
+                        .frame(width: 34, height: 34)
+                        .background(CaiporaTheme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(URL(fileURLWithPath: folder.path).lastPathComponent)
+                            .font(.title2.weight(.semibold))
+                            .lineLimit(1)
+                            .accessibilityAddTraits(.isHeader)
+                        Text((folder.path as NSString).abbreviatingWithTildeInPath)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .textSelection(.enabled)
+                    }
+                    Spacer(minLength: 0)
+                    issuesButton
+                }
+            }
+
+            HStack(spacing: 8) {
+                Menu {
+                    Button("New Rule") { model.startNewRule() }
+                    Button("New Rule Set…") { model.startNewRuleSet() }
+                        .help("A named block of rules with a gate. The selected rules go into it.")
+                    Button("New Rule from JSON…") { model.startNewRuleFromJSON() }
+                } label: {
+                    Label("New Rule", systemImage: "plus").onAccent()
+                } primaryAction: {
+                    model.startNewRule()
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderedProminent)
+                .fixedSize()
+                .help("New Rule (⌘N). Hold the arrow for a new rule set (⌥⌘N).")
+
+                Button { model.startNewRuleFromJSON() } label: {
+                    Label("New Rule from JSON…", systemImage: "curlybraces")
+                }
+                .labelStyle(.iconOnly)
+                .disabled(selectedFolder == nil)
+                .help("New Rule from JSON… (⇧⌘N)")
+
+                if model.aiSettings.enabled, let folder = selectedFolder {
+                    Button {
+                        reviewingRule = Rule(folderId: folder.id, name: "New Rule")
+                    } label: {
+                        Label("Create with AI…", systemImage: "sparkles")
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Create with AI…")
+
+                    Button {
+                        assistantRequest = RuleAssistantRequest(tab: .create)
+                    } label: {
+                        Label("Ask AI…", systemImage: "questionmark.bubble")
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Ask AI: describe a rule in plain words and the AI writes it, or have the AI explain a rule in plain words")
+                }
+
+                runNowControl
+
+                Button { model.preview() } label: {
+                    if model.isPreviewing {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Scanning…")
+                        }
+                    } else {
+                        Label("Preview (Dry Run)", systemImage: "eye")
+                    }
+                }
+                .disabled(model.isPreviewing)
+
+                Spacer(minLength: 0)
+                organizeMenu
+                importExportMenu
+                    .labelStyle(.iconOnly)
+                    .help("Import / Export")
+            }
+            .buttonStyle(.bordered)
+
+            if !model.rules.isEmpty {
+                HStack(spacing: 8) {
+                    Picker("Rule view", selection: $viewMode) {
+                        Text("List").tag(RuleViewMode.list)
+                        Text("Table").tag(RuleViewMode.table)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+
+                    FilterField(prompt: "Filter rules", text: $searchText)
+
+                    if viewMode == .list {
+                        Button(isSelectingCards ? "Done" : "Select") {
+                            isSelectingCards.toggle()
+                            model.selectedRuleIds.removeAll()
+                        }
+                    } else {
+                        inspectorToggle.labelStyle(.iconOnly)
+                    }
+                    selectionMenu.labelStyle(.iconOnly)
+                    if !model.selectedRuleIds.isEmpty {
+                        deleteButton.labelStyle(.iconOnly)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var ruleCards: some View {
+        let rows = tableRows
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 7) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        Group {
+                            switch row.kind {
+                            case .header(let link, let count):
+                                setCard(link, ruleCount: count)
+                            case .rule(let rule):
+                                ruleCard(rule)
+                                    .padding(.leading, rule.ruleSetId == nil ? 0 : 18)
+                            }
+                        }
+                        .id(row.id)
+                        .modifier(RuleCardDropTarget(index: index, target: $cardDropIndex) { ids, at in
+                            dropCard(ids, at: at, rows: rows)
+                        })
+                    }
+                    Color.clear.frame(height: 12)
+                        .modifier(RuleCardDropTarget(index: rows.count, target: $cardDropIndex) { ids, at in
+                            dropCard(ids, at: at, rows: rows)
+                        })
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+            }
+            .onChange(of: ruleToReveal, initial: true) {
+                if let ruleToReveal {
+                    proxy.scrollTo(ruleToReveal, anchor: .center)
+                    self.ruleToReveal = nil
+                }
+            }
+        }
+    }
+
+    /// A set's header in the card list: fold it, see its gate, turn it off
+    /// here or edit it; its rules follow, indented.
+    private func setCard(_ link: RuleSetLink, ruleCount: Int) -> some View {
+        let folded = model.collapsedRuleSetIds.contains(link.set.id)
+        return HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 6)
+                .draggable(RuleSetRowID.make(link.set.id))
+                .help("Drag to reorder")
+
+            Toggle("Turn on set \(link.set.name) in this folder", isOn: Binding(get: { link.enabled }, set: {
+                model.toggleRuleSetHere(link, enabled: $0)
+            }))
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .controlSize(.mini)
+            .disabled(!link.set.enabled)
+            .help(link.enabled ? "Turn off this set in this folder" : "Turn on this set in this folder")
+
+            Button {
+                if folded { model.collapsedRuleSetIds.remove(link.set.id) } else { model.collapsedRuleSetIds.insert(link.set.id) }
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: folded ? "chevron.right" : "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 10)
+                    Image(systemName: "square.stack.3d.up")
+                        .foregroundStyle(CaiporaTheme.accent)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(link.set.name).font(.callout.weight(.semibold)).lineLimit(1)
+                            if link.folderIds.count > 1 {
+                                Text("\(link.folderIds.count) folders")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .help("This set runs in \(link.folderIds.count) folders. Editing it changes it in all of them.")
+                            }
+                        }
+                        Text(RuleSetSummary.gate(link.set) + " · " + RuleSetSummary.contents(ruleCount: ruleCount, stopsAfter: link.set.stopsAfter))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(folded ? Text("Collapsed") : Text("Expanded"))
+            .help(folded ? "Show the rules in this set" : "Hide the rules in this set")
+
+            Button { model.editRuleSet(link) } label: {
+                Label("Edit Set…", systemImage: "pencil").labelStyle(.iconOnly)
+            }
+            .help("Edit Set…")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .opacity(link.isActive ? 1 : 0.55)
+        .background(CaiporaTheme.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(CaiporaTheme.surfaceBorder)
+                .allowsHitTesting(false)
+        }
+        .contextMenu {
+            Button("Edit Set…") { model.editRuleSet(link) }
+            Button("New Rule in Set") { model.startNewRule(inSet: link.set.id) }
+            Divider()
+            Button(link.enabled ? "Turn Off in This Folder" : "Turn On in This Folder") {
+                model.toggleRuleSetHere(link, enabled: !link.enabled)
+            }
+            .disabled(!link.set.enabled)
+            if link.folderIds.count == 1 {
+                Button("Ungroup") { model.ungroupRuleSet(link) }
+            }
+            Divider()
+            Button("Delete Set…", role: .destructive) { deletingSet = link }
+        }
+    }
+
+    private func ruleCard(_ rule: Rule) -> some View {
+        let isExpanded = expandedRules.contains(rule.id)
+        let isSelected = model.selectedRuleIds.contains(rule.id)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                if isSelectingCards {
+                    Button { toggleCardSelection(rule.id) } label: {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isSelected ? CaiporaTheme.accent : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isSelected ? "Deselect Rule" : "Select Rule")
+                } else {
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 6)
+                        .draggable(rule.id)
+                        .help("Drag to reorder")
+                }
+
+                Text("\(orderById[rule.id] ?? 0)")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(CaiporaTheme.accent)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(CaiporaTheme.accent.opacity(0.12), in: Capsule())
+
+                Toggle("Enable rule \(rule.name)", isOn: Binding(get: { rule.enabled }, set: {
+                    model.toggleRule(rule, enabled: $0)
+                }))
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .controlSize(.mini)
+                .help(rule.enabled ? "Disable this rule" : "Enable this rule")
+
+                Button {
+                    if isSelectingCards {
+                        toggleCardSelection(rule.id)
+                    } else {
+                        model.selectedRuleIds = [rule.id]
+                        if isExpanded { expandedRules.remove(rule.id) } else { expandedRules.insert(rule.id) }
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 10)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(rule.name).font(.callout.weight(.semibold)).lineLimit(1)
+                            cardSummary(rule)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(rule.enabled ? .primary : .secondary)
+                .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
+
+                Button { editorDraft = EditorDraft(rule: rule) } label: {
+                    Label("Edit Rule", systemImage: "pencil").labelStyle(.iconOnly)
+                }
+                .help("Edit Rule")
+                Button(role: .destructive) { confirmDelete([rule]) } label: {
+                    Label("Delete", systemImage: "trash").labelStyle(.iconOnly)
+                }
+                .help("Delete")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+
+            if isExpanded {
+                Divider()
+                RuleDetails(rule: rule)
+                    .padding(12)
+            }
+        }
+        .background(CaiporaTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(isSelected || isExpanded ? CaiporaTheme.accent.opacity(0.5) : CaiporaTheme.surfaceBorder)
+                .allowsHitTesting(false)
+        }
+        .contextMenu {
+            RuleContextActions(targets: [rule], otherFolders: otherFolders, onEdit: { editorDraft = EditorDraft(rule: $0) },
+                               onEditJSON: { jsonDraft = .edit($0) },
+                               onReview: { reviewingRule = $0 }, onDelete: confirmDelete,
+                               onExplain: { assistantRequest = RuleAssistantRequest(tab: .explain, rule: $0) })
+        }
+    }
+
+    private func cardSummary(_ rule: Rule) -> some View {
+        HStack(spacing: 8) {
+            Label("\(rule.conditions.count)", systemImage: "line.3.horizontal.decrease.circle")
+                .help("Conditions")
+            Label("\(rule.actions.count)", systemImage: "bolt")
+                .help("Actions")
+            if let linked = model.linkedFolderCounts[rule.id] {
+                Label("\(linked)", systemImage: "link")
+                    .help("Shared with \(linked) other folder\(linked == 1 ? "" : "s")")
+            }
+            if let stats = model.runStats(for: rule), stats.successCount + stats.failedCount > 0 {
+                Label("\(stats.successCount + stats.failedCount)", systemImage: "clock.arrow.circlepath")
+                    .help("Last 30 days: \(stats.successCount) successful, \(stats.failedCount) failed")
+            }
+            if let hint = matchHints[rule.id] {
+                Text(hint).foregroundStyle(CaiporaTheme.accent).lineLimit(1)
+            } else {
+                Text("\(RuleSummary.conditions(rule)) → \(RuleSummary.actions(rule))")
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.secondary)
+    }
+
+    private func toggleCardSelection(_ id: String) {
+        if model.selectedRuleIds.contains(id) { model.selectedRuleIds.remove(id) }
+        else { model.selectedRuleIds.insert(id) }
+    }
+
+    private func dropCard(_ ids: [String], at index: Int, rows: [RuleTableRow]) -> Bool {
+        guard !isSelectingCards, let id = ids.first else { return false }
+        model.drop(id, at: RuleTableRow.dropAnchor(at: index, in: rows))
+        return true
+    }
+
+    private func confirmDelete(_ targets: [Rule]) {
+        model.selectedRuleIds = Set(targets.map(\.id))
+        isConfirmingDelete = true
+    }
+
     private func reveal(_ ruleId: String) {
         guard let rule = model.rules.first(where: { $0.id == ruleId }) else { return }
         if let setId = rule.ruleSetId { model.collapsedRuleSetIds.remove(setId) }
@@ -326,7 +741,12 @@ struct RuleListView: View {
             searchText = ""
         }
         model.selectedRuleIds = [ruleId]
-        showsInspector = true
+        if viewMode == .table {
+            showsInspector = true
+        } else {
+            expandedRules.insert(ruleId)
+            ruleToReveal = ruleId
+        }
     }
 
     private func editorHeight(for availableHeight: CGFloat) -> CGFloat {
@@ -586,15 +1006,17 @@ struct RuleListView: View {
         } description: {
             Text("Create a rule to automate files in this folder.")
         } actions: {
-            Button("New Rule") { model.startNewRule() }
+            Button { model.startNewRule() } label: { Text("New Rule").onAccent() }
                 .buttonStyle(.borderedProminent)
+            Button("New from JSON…") { model.startNewRuleFromJSON() }
+                .buttonStyle(.bordered)
             Menu {
                 ForEach(RuleTemplate.allCases) { template in
                     Button {
                         guard let folderId = model.selectedFolderId else { return }
                         var rule = template.rule(folderId: folderId)
                         rule.name = localized(template.title)
-                        editingRule = rule
+                        editorDraft = EditorDraft(rule: rule)
                     } label: {
                         Label(localized(template.title), systemImage: template.systemImage)
                     }
@@ -604,6 +1026,31 @@ struct RuleListView: View {
             }
             .help("Opens a ready-made rule in the editor. Nothing runs until you save it and turn it on.")
         }
+    }
+}
+
+private struct RuleCardDropTarget: ViewModifier {
+    let index: Int
+    @Binding var target: Int?
+    let onDrop: ([String], Int) -> Bool
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if target == index {
+                    Capsule().fill(CaiporaTheme.accent).frame(height: 2)
+                        .offset(y: -4)
+                        .allowsHitTesting(false)
+                }
+            }
+            .dropDestination(for: String.self, action: { ids, _ in
+                target = nil
+                return onDrop(ids, index)
+            }, isTargeted: { isTargeted in
+                if isTargeted { target = index }
+                else if target == index { target = nil }
+            })
     }
 }
 

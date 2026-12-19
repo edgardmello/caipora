@@ -49,7 +49,7 @@ struct RuleTestPanel: View {
                     Text("Test results")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(Color.primary)
-                    if !isTesting, let result {
+                    if !isTesting, result != nil {
                         Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(Color.secondary)
@@ -203,7 +203,7 @@ struct FilePreviewRow: View {
                 .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 .truncationMode(.head)
-            ForEach(match.rules, id: \.ruleId) { rulePreview in
+            ForEach(Array(match.rules.enumerated()), id: \.offset) { _, rulePreview in
                 RulePreviewBreakdown(rulePreview: rulePreview)
             }
         }
@@ -218,14 +218,22 @@ struct FilePreviewRow: View {
 /// mark (plus the strategy it used, when relevant) and the planned actions.
 struct RulePreviewBreakdown: View {
     let rulePreview: RulePreview
+    var showsRuleName = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(rulePreview.ruleName)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.secondary)
+            if showsRuleName {
+                Text(rulePreview.ruleName)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.secondary)
+            }
             ForEach(Array(rulePreview.conditions.enumerated()), id: \.offset) { _, condition in
                 ConditionPreviewRow(condition: condition)
+            }
+            if !rulePreview.captures.isEmpty {
+                Text(rulePreview.captures.keys.sorted().map { "{\($0)} = \(rulePreview.captures[$0] ?? "")" }.joined(separator: " · "))
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
             }
             if rulePreview.actions.isEmpty {
                 if rulePreview.matched {
@@ -250,7 +258,7 @@ struct RulePreviewBreakdown: View {
                     .padding(.leading, 6)
                 }
             } else {
-                ForEach(rulePreview.actions, id: \.self) { action in
+                ForEach(Array(rulePreview.actions.enumerated()), id: \.offset) { _, action in
                     ActionPreviewRow(action: action)
                 }
             }
@@ -271,10 +279,11 @@ struct ConditionPreviewRow: View {
                 Text(condition.label)
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
             if let detail = condition.detail {
-                Text(detail)
+                Text(localized(detail))
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
@@ -288,26 +297,40 @@ struct ConditionPreviewRow: View {
 struct ActionPreviewRow: View {
     let action: ActionPreview
 
+    /// Keep conflict and warning details. For ordinary file operations the
+    /// separate path row already spells out the entire rename or move.
+    private var title: String {
+        if let target = action.targetPath, action.status == .wouldRun {
+            let simple = ["Move to \(target)", "Copy to \(target)", "Sort to \(target)",
+                          "Rename to \((target as NSString).lastPathComponent)"]
+            if simple.contains(action.description) { return localized(action.kind.label) }
+        }
+        return localized(action.description)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Image(systemName: action.statusIcon)
                     .font(.caption)
                     .foregroundStyle(action.statusColor)
-                Text(action.description)
+                Text(title)
                     .font(.subheadline)
                     .foregroundStyle(Color.primary)
                 Text(action.statusLabel)
                     .font(.caption.weight(.medium))
+                    .fixedSize()
                     .foregroundStyle(action.statusColor)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(action.statusColor.opacity(0.12)))
             }
             if let targetPath = action.targetPath {
-                Text("\((action.sourcePath as NSString).lastPathComponent) -> \((targetPath as NSString).lastPathComponent)")
+                let showPath = [.moveToFolder, .copyToFolder, .sortIntoSubfolder, .syncToFolder].contains(action.kind)
+                Text("\((action.sourcePath as NSString).lastPathComponent) → \(showPath ? targetPath : (targetPath as NSString).lastPathComponent)")
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
+                    .textSelection(.enabled)
             }
             if let warning = action.warning {
                 Text(warning)
@@ -322,19 +345,19 @@ struct ActionPreviewRow: View {
 
 extension ConditionPreview {
     var label: String {
-        let text = "\(kind.label) \(`operator_`.label) \(value)"
+        let text = "\(localized(kind.label)) \(localized(operator_.label)) \(value)"
         return caseInsensitive ? "\(text) (\(String(localized: "ignoring case")))" : text
     }
 }
 
 extension ActionPreview {
     var statusLabel: String {
-        if warning != nil { return "Likely to fail" }
+        if warning != nil { return localized("Likely to fail") }
         switch status {
         case .wouldRun: return localized("Would run")
-        case .wouldSkip: return "Would skip"
-        case .blockedByConflict: return "Blocked by conflict"
-        case .needsConfirmation: return "Needs confirmation"
+        case .wouldSkip: return localized("Would skip")
+        case .blockedByConflict: return localized("Blocked by conflict")
+        case .needsConfirmation: return localized("Needs confirmation")
         }
     }
 

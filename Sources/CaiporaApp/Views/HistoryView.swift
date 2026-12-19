@@ -19,15 +19,14 @@ import AppKit
 import CaiporaCore
 
 /// Activity: what the rules did (Action History, kept in the database and
-/// undoable) and what the watcher saw this session (Event Log). The window
-/// title already says "Activity", so the view starts with its toolbar.
+/// undoable) and what the watcher saw this session (Event Log).
 enum ActivityTab: String, CaseIterable, Identifiable {
     case eventLog, actionHistory
     var id: String { rawValue }
     var label: String { self == .eventLog ? "Event Log" : "Action History" }
 }
 
-/// Action History / Event Log switch, shared by both tabs' toolbars.
+/// Action History / Event Log switch, shared by both activity views.
 struct ActivityTabPicker: View {
     @AppStorage("activityTab") private var tabRaw = ActivityTab.actionHistory.rawValue
 
@@ -76,7 +75,14 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            ViewHeader(title: "Activity", subtitle: subtitle, systemImage: "clock.arrow.circlepath") {
+                ActivityTabPicker()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            Divider()
+
             switch tab {
             case .eventLog:
                 EventLogView()
@@ -84,7 +90,6 @@ struct HistoryView: View {
                 actionHistory
             }
         }
-        .navigationSubtitle(subtitle)
         .onAppear {
             historySearchText = model.historySearch
             model.reloadHistory()
@@ -113,7 +118,28 @@ struct HistoryView: View {
     // MARK: - Action History
 
     private var actionHistory: some View {
-        Group {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                FilterField(prompt: "Filter by rule, file or action", text: $historySearchText)
+                folderFilter
+                Menu {
+                    Button("Explain a File…") { chooseFileToExplain() }
+                        .help("Pick a file to see why each rule did or didn't act on it")
+                    Divider()
+                    Button("Clear History…", role: .destructive) { isConfirmingClearHistory = true }
+                        .disabled(model.historyTotalCount == 0)
+                } label: {
+                    Label("Activity Actions", systemImage: "ellipsis.circle")
+                }
+                .labelStyle(.iconOnly)
+
+                if model.isLoadingHistory || model.isExplainingFile {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
             if batches.isEmpty {
                 emptyState
             } else {
@@ -121,32 +147,6 @@ struct HistoryView: View {
             }
         }
         .frame(minWidth: 460)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                ActivityTabPicker()
-                folderFilter
-                Menu {
-                    Button("Explain a File…") { chooseFileToExplain() }
-                        .help("Pick a file to see why each rule did or didn't act on it")
-                    Divider()
-                    Button("Clear History…", role: .destructive) {
-                        isConfirmingClearHistory = true
-                    }
-                    .disabled(model.historyTotalCount == 0)
-                } label: {
-                    Label("Activity Actions", systemImage: "ellipsis.circle")
-                }
-                if model.isLoadingHistory || model.isExplainingFile {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-            }
-        }
-        .searchable(
-            text: $historySearchText,
-            placement: .toolbar,
-            prompt: "Filter by rule, file or action"
-        )
         .onChange(of: historySearchText) { _, text in
             // The history lives in the database, so wait for a pause in typing.
             searchTask?.cancel()

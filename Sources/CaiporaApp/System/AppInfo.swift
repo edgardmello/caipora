@@ -28,11 +28,10 @@ enum AppInfo {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Development"
     }
 
-    /// `./build.sh dev` stamps this placeholder version; it is never a release.
-    static let developmentVersion = "0.0.0-dev"
-
-    static var isDevelopmentBuild: Bool {
-        version == developmentVersion
+    /// Dev and local packages use 0.0.0 with a suffix such as -dev or -local.
+    static var isLocalBuild: Bool {
+        let version = Self.version
+        return version == "Development" || version == "0.0.0" || version.hasPrefix("0.0.0-")
     }
 
     static var build: String {

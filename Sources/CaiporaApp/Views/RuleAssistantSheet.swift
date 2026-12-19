@@ -450,7 +450,7 @@ struct RuleAssistantSheet: View {
         error = nil
         lastReply = nil
         phase = .writing
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
+        let apiKey = AIKeychain.key(for: settings.provider)
         let folderPath = folderPath, settings = settings, otherRules = otherRules
         task = Task {
             do {
@@ -473,7 +473,7 @@ struct RuleAssistantSheet: View {
         error = nil
         lastReply = nil
         phase = .explaining
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
+        let apiKey = AIKeychain.key(for: settings.provider)
         let folderPath = folderPath, settings = settings
         let others = otherRules
         task = Task {
@@ -497,7 +497,7 @@ struct RuleAssistantSheet: View {
         guard canReply, !feedback.isEmpty, let conversation, let subject else { return }
         error = nil
         phase = .replying
-        let apiKey = AIKeychain.key(for: settings.provider.rawValue)
+        let apiKey = AIKeychain.key(for: settings.provider)
         let settings = settings
         task = Task {
             do {

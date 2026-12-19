@@ -16,10 +16,11 @@
 
 import Foundation
 
-/// Failures of `{content:...}` token evaluation. These surface as the
+/// Failures of token evaluation. These surface as the
 /// action's error message in the rule history and the Dry Run, so they
 /// must read like an explanation, not a stack trace.
 public enum TokenExpanderError: LocalizedError {
+    case missingCapture(String)
     case noMatch(regex: String)
     case unreadableContent
     case unterminatedToken(String)
@@ -27,12 +28,14 @@ public enum TokenExpanderError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
+        case .missingCapture(let name):
+            return String(localized: "No value for {\(name)}. Require a matching capture or provide a default.")
         case .noMatch(let regex):
             return "content token found no match for /\(regex)/ in the file's text"
         case .unreadableContent:
             return "content token needs the file's text, but none could be extracted"
         case .unterminatedToken(let snippet):
-            return "content token is missing its closing '}' — \(snippet)…"
+            return String(localized: "Missing closing brace in \(snippet)…")
         case .invalidRegex(let regex):
             return "content token regex /\(regex)/ does not compile"
         }
@@ -72,23 +75,59 @@ public enum TokenExpander {
         let stem = url.deletingPathExtension().lastPathComponent
         let ext = url.pathExtension
 
-        var result = substituteCommonTokens(template, name: stem, extension: ext, now: now)
-
-        if result.contains("{date_modified}") || result.contains("{date_created}") || result.contains("{size}") {
-            let attrs = try FileManager.default.attributesOfItem(atPath: path)
-            let modified = (attrs[.modificationDate] as? Date) ?? now
-            let created = (attrs[.creationDate] as? Date) ?? now
-            let size = (attrs[.size] as? UInt64) ?? 0
-            result = result
-                .replacingOccurrences(of: "{date_modified}", with: dayFormatter.string(from: modified))
-                .replacingOccurrences(of: "{date_created}", with: dayFormatter.string(from: created))
-                .replacingOccurrences(of: "{size}", with: formatFileSize(size))
+        guard template.contains("{") else { return template }
+        lazy var documentText = ContentExtractor.extract(path: previewSource ?? path).text?.precomposedStringWithCanonicalMapping
+        // Inspect only the original template. Text captured from a document
+        // or a filename containing braces must never be evaluated as a token.
+        var result = ""
+        var start = template.startIndex
+        while let opening = template[start...].firstIndex(of: "{") {
+            result += template[start..<opening]
+            let bodyStart = template.index(after: opening)
+            guard let (body, end) = scanContentToken(in: template, from: bodyStart) else {
+                throw TokenExpanderError.unterminatedToken(String(template[opening...].prefix(60)))
+            }
+            switch body {
+            case "name": result += stem
+            case "extension": result += ext
+            case "current_date": result += dayFormatter.string(from: now)
+            case "year": result += yearFormatter.string(from: now)
+            case "month": result += monthFormatter.string(from: now)
+            case "day": result += dayOfMonthFormatter.string(from: now)
+            case "size", "date_created", "date_modified":
+                let attrs = try FileManager.default.attributesOfItem(atPath: previewSource ?? path)
+                if body == "size" {
+                    result += formatFileSize((attrs[.size] as? UInt64) ?? 0)
+                } else {
+                    let key: FileAttributeKey = body == "date_created" ? .creationDate : .modificationDate
+                    result += dayFormatter.string(from: (attrs[key] as? Date) ?? now)
+                }
+            case _ where body.hasPrefix("content:"):
+                guard let text = documentText else { throw TokenExpanderError.unreadableContent }
+                result += try contentValue(String(body.dropFirst("content:".count)), in: text)
+            case _ where body.hasPrefix("ai:"):
+                guard let text = documentText, !text.isEmpty else { throw LocalAIError.unreadableContent }
+                let question = body.dropFirst("ai:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+                result += try LocalAI.extract(question: question, text: text, fileName: url.lastPathComponent)
+                    .replacingOccurrences(of: "/", with: "-")
+                    .replacingOccurrences(of: ":", with: "-")
+            default:
+                let parts = body.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+                let name = String(parts[0])
+                let value = captures[name]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let fallback = parts.count == 2 ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+                let resolved = value.isEmpty ? fallback : value
+                guard !resolved.isEmpty else { throw TokenExpanderError.missingCapture(name) }
+                result += resolved.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            }
+            start = end
         }
-
-        result = substituteCaptures(result, captures)
-        result = try expandContentTokens(result, path: path)
-        return try expandAITokens(result, path: path)
+        return result + template[start...]
     }
+
+    /// A planned rename or move changes the visible name, but the bytes
+    /// and attributes are still at the original path during a dry run.
+    @TaskLocal static var previewSource: String?
 
     /// The plain `{word}` tokens Caipora fills in, with what each becomes —
     /// the one list the AI prompt and the token check read.
@@ -104,36 +143,29 @@ public enum TokenExpander {
         ("size", "the file size, e.g. 1.2MB"),
     ]
 
-    /// The `{word}` tokens in `template` that Caipora doesn't fill in — a
-    /// name that is neither built in nor one of `captureNames` (named
-    /// groups of the rule's regex conditions) stays in the result as typed,
-    /// e.g. a folder literally named `{date}`. `{content:…}` and `{ai:…}`
-    /// tokens are always known.
-    public static func unknownTokens(in template: String, captureNames: Set<String> = []) -> [String] {
-        guard template.contains("{"),
-              let re = try? NSRegularExpression(pattern: #"\{([A-Za-z_][A-Za-z0-9_]*)\}"#) else { return [] }
-        let known = Set(builtInTokens.map(\.token)).union(captureNames)
-        var seen = Set<String>()
-        return re.matches(in: template, range: NSRange(template.startIndex..., in: template)).compactMap { match in
-            guard let range = Range(match.range(at: 1), in: template) else { return nil }
-            let name = String(template[range])
-            guard !known.contains(name), seen.insert(name).inserted else { return nil }
-            return "{\(name)}"
+    /// Capture references outside embedded regexes and AI questions.
+    static func captureReferences(in template: String) -> [(name: String, hasDefault: Bool)] {
+        guard template.contains("{") else { return [] }
+        var references: [(String, Bool)] = []
+        var start = template.startIndex
+        while let opening = template[start...].firstIndex(of: "{"),
+              let (body, end) = scanContentToken(in: template, from: template.index(after: opening)) {
+            start = end
+            if body.hasPrefix("content:") || body.hasPrefix("ai:") { continue }
+            let parts = body.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+            let name = String(parts[0])
+            if builtInTokens.contains(where: { $0.token == body }) { continue }
+            references.append((name, parts.count == 2 && !parts[1].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
+        return references
     }
 
-    private static func substituteCaptures(_ template: String, _ captures: [String: String]) -> String {
-        guard !captures.isEmpty, template.contains("{") else { return template }
-        var result = template
-        for (name, value) in captures {
-            // A captured "12/05" must not turn into a subfolder or an
-            // invalid file name.
-            let safe = value
-                .replacingOccurrences(of: "/", with: "-")
-                .replacingOccurrences(of: ":", with: "-")
-            result = result.replacingOccurrences(of: "{\(name)}", with: safe)
+    public static func unknownTokens(in template: String, captureNames: Set<String> = []) -> [String] {
+        var seen = Set<String>()
+        return captureReferences(in: template).compactMap { reference in
+            guard !reference.hasDefault, !captureNames.contains(reference.name), seen.insert(reference.name).inserted else { return nil }
+            return "{\(reference.name)}"
         }
-        return result
     }
 
     /// Same token set with placeholder values (a fixed sample name/extension
@@ -162,86 +194,44 @@ public enum TokenExpander {
 
     // MARK: - Content-capture tokens ({content:REGEX})
 
-    /// Expands every `{content:REGEX}` token against the file's extracted
-    /// text. The text is extracted once and shared by all tokens in the
-    /// template; the first token that fails aborts the whole expansion so a
-    /// rename can never silently drop a field.
-    private static func expandContentTokens(_ template: String, path: String) throws -> String {
-        guard template.contains("{content:") else { return template }
-        var extractedText: String?
-        var output = ""
-        var scanFrom = template.startIndex
-        while let opening = template.range(of: "{content:", range: scanFrom..<template.endIndex) {
-            output += template[scanFrom..<opening.lowerBound]
+    /// Validate embedded patterns even when no selected file triggers the action.
+    static func contentPatternProblems(in template: String) -> [String] {
+        var start = template.startIndex
+        var problems: [String] = []
+        while let opening = template.range(of: "{content:", range: start..<template.endIndex) {
             guard let (body, end) = scanContentToken(in: template, from: opening.upperBound) else {
-                throw TokenExpanderError.unterminatedToken(String(template[opening.lowerBound...].prefix(60)))
+                return [TokenExpanderError.unterminatedToken(String(template[opening.lowerBound...].prefix(60))).localizedDescription]
             }
-            if extractedText == nil {
-                extractedText = ContentExtractor.extract(path: path).text
+            let pattern = splitContentTransform(body).regex
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines]) else {
+                return [TokenExpanderError.invalidRegex(pattern).localizedDescription]
             }
-            guard let text = extractedText else {
-                throw TokenExpanderError.unreadableContent
+            if regex.firstMatch(in: "", range: NSRange(location: 0, length: 0)) != nil {
+                problems.append(String(localized: "Regex matches empty text: \(pattern)"))
             }
-            let (regex, transform) = splitContentTransform(body)
-            guard let re = try? NSRegularExpression(pattern: regex, options: [.anchorsMatchLines]) else {
-                throw TokenExpanderError.invalidRegex(regex)
-            }
-            guard let match = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else {
-                throw TokenExpanderError.noMatch(regex: regex)
-            }
-            // Prefer the first capture group that actually participated —
-            // in alternations only one branch's group matches, and that one
-            // holds the intended value.
-            var capturedRange: Range<String.Index>?
-            for group in 1..<match.numberOfRanges {
-                if let r = Range(match.range(at: group), in: text) {
-                    capturedRange = r
-                    break
-                }
-            }
-            capturedRange = capturedRange ?? Range(match.range, in: text)
-            guard let capturedRange else {
-                throw TokenExpanderError.noMatch(regex: regex)
-            }
-            var captured = String(text[capturedRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            if let transform { captured = transform(captured) }
-            output += captured
-            scanFrom = end
+            start = end
         }
-        output += template[scanFrom...]
-        return output
+        return problems
     }
 
-    // MARK: - On-device AI tokens ({ai:QUESTION})
-
-    /// Expands every `{ai:QUESTION}` token by asking Apple's on-device model
-    /// (see `LocalAI`) for that value from the file's text — e.g.
-    /// `{ai:the owner's full name}`. Like `{content:...}`, a token that
-    /// gets no answer throws instead of leaving a gap in the name.
-    private static func expandAITokens(_ template: String, path: String) throws -> String {
-        guard template.contains("{ai:") else { return template }
-        var extractedText: String?
-        var output = ""
-        var scanFrom = template.startIndex
-        while let opening = template.range(of: "{ai:", range: scanFrom..<template.endIndex) {
-            output += template[scanFrom..<opening.lowerBound]
-            guard let (body, end) = scanContentToken(in: template, from: opening.upperBound) else {
-                throw TokenExpanderError.unterminatedToken(String(template[opening.lowerBound...].prefix(60)))
-            }
-            if extractedText == nil {
-                extractedText = ContentExtractor.extract(path: path).text
-            }
-            guard let text = extractedText, !text.isEmpty else {
-                throw LocalAIError.unreadableContent
-            }
-            let question = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            output += try LocalAI.extract(question: question, text: text, fileName: (path as NSString).lastPathComponent)
-                .replacingOccurrences(of: "/", with: "-")
-                .replacingOccurrences(of: ":", with: "-")
-            scanFrom = end
+    private static func contentValue(_ body: String, in text: String) throws -> String {
+        let (regex, transform) = splitContentTransform(body)
+        guard let re = try? NSRegularExpression(pattern: regex.precomposedStringWithCanonicalMapping, options: [.anchorsMatchLines]) else {
+            throw TokenExpanderError.invalidRegex(regex)
         }
-        output += template[scanFrom...]
-        return output
+        guard let match = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), match.range.length > 0 else {
+            throw TokenExpanderError.noMatch(regex: regex)
+        }
+        // Use the first participating group in an alternation. Only use
+        // the entire match when the pattern has no capture groups at all.
+        let first = match.numberOfRanges == 1 ? 0 : 1
+        for group in first..<match.numberOfRanges {
+            guard let range = Range(match.range(at: group), in: text) else { continue }
+            let value = String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { throw TokenExpanderError.noMatch(regex: regex) }
+            return transform?(value) ?? value
+        }
+        throw TokenExpanderError.noMatch(regex: regex)
     }
 
     /// Non-throwing variant for `previewExpand`: replaces each well-formed

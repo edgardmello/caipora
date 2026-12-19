@@ -39,7 +39,7 @@ struct HazelImportAssistantView: View {
                         .buttonStyle(.bordered)
                 }
                 step(3, "Return here and select the .hazelrules file Hazel saved.") {
-                    Button("Choose Hazel Export…", action: chooseHazelExport)
+                    Button(action: chooseHazelExport) { Text("Choose Hazel Export…").onAccent() }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.selectedFolderId == nil)
                 }

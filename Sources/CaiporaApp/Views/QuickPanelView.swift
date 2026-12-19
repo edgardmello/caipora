@@ -124,6 +124,9 @@ struct QuickPanelView: View {
                 Text("Caipora")
                     .font(.title2.weight(.bold))
                     .foregroundStyle(Color.primary)
+                if AppModel.usesIsolatedDataDirectory {
+                    Text("Test Profile").font(.caption).foregroundStyle(.secondary)
+                }
                 StatusBadge(active: !model.paused)
             }
             Spacer(minLength: 0)

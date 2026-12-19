@@ -98,16 +98,20 @@ struct RuleEditorView: View {
             editorForm
         }
         .background(WindowActivationBridge())
+        .onChange(of: rule) { _, _ in
+            guard hasTestedRule else { return }
+            model.cancelRuleTest()
+            hasTestedRule = false
+        }
         .onDisappear { model.cancelRuleTest() }
     }
 
-    /// Sheets have no title bar, so the title sits in the content, with the
-    /// Simple / Advanced switch and JSON at its right as a sheet's toolbar.
     private var editorHeader: some View {
-        HStack(spacing: 12) {
-            Text(model.rules.contains { $0.id == rule.id } ? "Edit Rule" : "New Rule")
-                .font(.title2.weight(.semibold))
-            Spacer()
+        let title = model.rules.contains { $0.id == rule.id } ? "Edit Rule" : "New Rule"
+        let folder = model.folders.first { $0.id == rule.folderId }
+        let subtitle = folder.map { URL(fileURLWithPath: $0.path).lastPathComponent }
+            ?? "Conditions decide which files match; actions decide what happens"
+        return ViewHeader(title: title, subtitle: subtitle, systemImage: "slider.horizontal.3") {
             Picker("Mode", selection: advancedBinding) {
                 Text("Simple").tag(false)
                 Text("Advanced").tag(true)
@@ -123,12 +127,20 @@ struct RuleEditorView: View {
                 Button {
                     showingJSON = true
                 } label: {
-                    Label("View as JSON", systemImage: "curlybraces")
+                    Label("Edit as JSON", systemImage: "curlybraces")
                 }
                 .buttonStyle(.bordered)
-                .help("Show this rule's scope, conditions and actions as JSON, to read or copy")
+                .help("View or edit this rule as JSON")
                 .sheet(isPresented: $showingJSON) {
-                    RuleJSONSheet(rule: rule) { showingJSON = false }
+                    RuleJSONSheet(
+                        mode: .editDraft(rule: rule) { updated in
+                            rule = updated
+                            hasTestedRule = false
+                            showValidationErrors = false
+                            saveFailure = nil
+                            showingJSON = false
+                        }
+                    ) { showingJSON = false }
                 }
             }
         }
@@ -184,9 +196,9 @@ struct RuleEditorView: View {
                     // rule level — identical to the pre-groups UI.
                     LabeledContent("Match") {
                         Picker("Match", selection: singleGroupMatch) {
-                            Text("All").tag(ConditionMatch.all)
-                            Text("Any").tag(ConditionMatch.any)
-                            Text("None").tag(ConditionMatch.none)
+                            Text("Match all conditions").tag(ConditionMatch.all)
+                            Text("Match any condition").tag(ConditionMatch.any)
+                            Text("Match no conditions").tag(ConditionMatch.none)
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
@@ -257,7 +269,7 @@ struct RuleEditorView: View {
                     )
                 }
             } else {
-                Section("Conditions") {
+                Section {
                     if rule.conditions.isEmpty {
                         Text("No conditions — this rule matches every file in scope.")
                             .font(.callout)
@@ -268,9 +280,6 @@ struct RuleEditorView: View {
                             ConditionGroupRows(group: $group)
                         }
                     }
-                    addRow(title: "Add condition", help: "Add condition") {
-                        appendCondition(to: rule.conditionGroups.count - 1)
-                    }
                     if showsAdvanced {
                         addRow(
                             systemImage: "rectangle.stack.badge.plus",
@@ -278,6 +287,16 @@ struct RuleEditorView: View {
                             help: "Add a condition group — combine it with the others using all / any",
                             action: addGroup
                         )
+                    }
+                } header: {
+                    HStack {
+                        Text("Conditions")
+                        Spacer()
+                        Button { appendCondition(to: rule.conditionGroups.count - 1) } label: {
+                            Label("Add condition", systemImage: "plus")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
                 }
             }
@@ -334,11 +353,19 @@ struct RuleEditorView: View {
                 actionDropTarget(rule.actions.count)
                     }
                 }
-                addRow(title: "Add action", help: "Add action") {
-                    rule.actions.append(Action(ruleId: rule.id, kind: .moveToFolder, params: .object(["destination": .string("")]), position: Int64(rule.actions.count)))
-                }
             } header: {
-                Text("Actions")
+                HStack {
+                    Text("Actions")
+                    Spacer()
+                    Button {
+                        rule.actions.append(Action(ruleId: rule.id, kind: .moveToFolder,
+                                                   params: .object(["destination": .string("")]), position: Int64(rule.actions.count)))
+                    } label: {
+                        Label("Add action", systemImage: "plus")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
             } footer: {
                 Text("Actions run from top to bottom.")
             }
@@ -398,7 +425,7 @@ struct RuleEditorView: View {
                     }
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
-                    Button("Save") {
+                    Button {
                         if hasValidationErrors {
                             revealValidationErrors()
                         } else {
@@ -413,6 +440,8 @@ struct RuleEditorView: View {
                                 saveFailure = "\(error)"
                             }
                         }
+                    } label: {
+                        Text("Save").onAccent()
                     }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)

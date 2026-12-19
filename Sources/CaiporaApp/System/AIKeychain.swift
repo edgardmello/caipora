@@ -17,6 +17,7 @@
 
 import Foundation
 import Security
+import CaiporaCore
 
 /// API keys for "Generate Code", kept in the login Keychain instead of
 /// Caipora's database, one per AI service.
@@ -27,13 +28,16 @@ enum AIKeychain {
     /// in again.
     private static let legacyService = "Forel AI API key"
 
-    static func key(for provider: String) -> String {
-        read(provider, service: service) ?? read(provider, service: legacyService) ?? ""
+    static func key(for provider: AIProvider) -> String {
+        guard provider.cli == nil else { return "" }
+        return read(provider.rawValue, service: service) ?? read(provider.rawValue, service: legacyService) ?? ""
     }
 
     /// Saves `key`, or removes the stored one when `key` is empty.
     @discardableResult
-    static func setKey(_ key: String, for provider: String) -> Bool {
+    static func setKey(_ key: String, for selected: AIProvider) -> Bool {
+        guard selected.cli == nil else { return false }
+        let provider = selected.rawValue
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         SecItemDelete(baseQuery(provider, service: service) as CFDictionary)
         guard !trimmed.isEmpty else { return true }

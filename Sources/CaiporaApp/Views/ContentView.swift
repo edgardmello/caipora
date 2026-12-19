@@ -23,16 +23,11 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 400)
+                .navigationSplitViewColumnWidth(min: 250, ideal: 270, max: 340)
         } detail: {
             detail
         }
         .navigationTitle(windowTitle)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                watchingButton
-            }
-        }
         .alert(localized(model.alertTitle), isPresented: errorBinding) {
             Button("OK") { model.errorMessage = nil }
         } message: {
@@ -51,10 +46,12 @@ struct ContentView: View {
         .sheet(isPresented: $model.isShowingRulePalette) {
             RulePaletteView()
                 .environmentObject(model)
+                .tint(CaiporaTheme.accent)
         }
         .sheet(isPresented: $model.showHazelImportAssistant) {
             HazelImportAssistantView()
                 .environmentObject(model)
+                .tint(CaiporaTheme.accent)
         }
         .tint(CaiporaTheme.accent)
         // CaiporaTheme.accent is a plain static var, not observable; bumping the
@@ -96,30 +93,8 @@ struct ContentView: View {
         } description: {
             Text("Add a folder to start automating files.")
         } actions: {
-            Button("Add Folder…", action: addFolder)
+            Button(action: addFolder) { Text("Add Folder…").onAccent() }
                 .buttonStyle(.borderedProminent)
-        }
-    }
-
-    /// Watching is a single switch for the whole app, so it sits by the
-    /// sidebar toggle rather than among the selected folder's actions.
-    /// Paused is the state worth noticing, so that's the one that's tinted.
-    @ViewBuilder
-    private var watchingButton: some View {
-        let button = Button {
-            model.togglePaused()
-        } label: {
-            Label(
-                localized(model.paused ? "Resume Watching" : "Pause Watching"),
-                systemImage: model.paused ? "play.circle.fill" : "pause.circle"
-            )
-        }
-        .help(localized(model.paused ? "Resume Watching" : "Pause Watching"))
-
-        if model.paused {
-            button.tint(.orange)
-        } else {
-            button
         }
     }
 

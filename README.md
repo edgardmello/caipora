@@ -106,6 +106,12 @@ Running the bare `swift run` binary instead makes macOS attribute permission
 prompts — removable volumes, Photos, automation — to the terminal or re-ask
 after every rebuild, so access to folders on external drives never sticks.
 
+To try a build without touching your own data, or to pin the appearance for
+screenshots, pass flags to the app itself, for example
+`open -n dist/release/Caipora.app --args -CaiporaDataDirectory /tmp/caipora-demo -CaiporaAppearance dark`.
+The first keeps rules, history and settings in that folder instead of your
+Application Support folder; the second ignores the system appearance.
+
 #### Stop the repeated folder-permission prompts
 
 macOS remembers privacy grants per code signature. A build without a
@@ -235,12 +241,44 @@ History / Undo (SQLite)
 - [ ] Sync actions
 - [ ] Dynamic destination folders with date tokens (e.g. `~/Screenshots/{year}/{month}`)
 - [ ] Upload actions
-- [ ] AI features
+- [x] AI rule drafts, reviews and script generation
+
+## Drafting rules with AI
+
+In **Settings → AI**, turn on AI features and select **Codex CLI** or
+**Claude Code**. Install a current version locally and sign in from Terminal
+with `codex login` or `claude auth login`. Use **Check Again** to verify the
+local session. Leave Model empty to use the CLI default. Availability and
+usage limits depend on your account. Caipora does not read login tokens or
+fall back to an API key when a CLI is selected.
+
+Choose the sparkles button beside **New Rule**, or **Edit with AI** inside
+an existing rule. Describe the files and actions. Select **Names only** for
+filename and extension rules, or **Names and text** to include the first
+3,000 characters per file from the same local extractor as **Contents**.
+Use **Suggest Examples** or choose 2–5 matches and up to 2 non-matches.
+Check the labels and expand the excerpts before confirming the request.
+
+Caipora runs **Test** on these files without executing actions. If the draft
+fails, it can send the results back for up to three corrections. Check the
+captures, filenames and destinations, then choose **Use This Rule** and
+**Save**. Only a passing draft can be imported. A pass covers the selected
+examples. Use **Dry Run** to check the rest of the folder. New drafts start
+disabled. The watcher never calls a CLI to generate rules.
+
+The selected provider receives your request, replies, draft, folder path,
+scripts, system and tool information, approved names and optional excerpts.
+Test feedback can include captures from beyond the excerpt and planned paths.
+Caipora removes upload passwords and does not attach the original files.
+**Analyze** also includes sibling rules and, if enabled, relevant earlier
+reviews. The current Test takes priority. **Clear Review History** removes
+remembered reviews for all folders on this Mac.
 
 ## Content matching
 
 The **Contents** condition matches text found *inside* files. Everything is read
-locally — no cloud, OCR runs on-device. When a file's text can't be read, the Dry
+locally, including OCR. Sharing examples with an AI provider requires a
+separate confirmation in the rule editor. When a file's text can't be read, the Dry
 Run tells you why.
 
 ```

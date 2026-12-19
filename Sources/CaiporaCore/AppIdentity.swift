@@ -49,6 +49,14 @@ public enum AppIdentity {
         URL(string: "https://github.com/\(repository)/releases")!
     }
 
+    /// Releases from before the rename still live here. Only a disk image
+    /// named for Caipora and this tag can update the current app.
+    public static func preferredUpdateDiskImage(in names: [String], tag: String, architecture: String) -> String? {
+        let base = "Caipora-\(tag)"
+        return ["\(base).dmg", "\(base)-darwin-universal.dmg", "\(base)-darwin-\(architecture).dmg"]
+            .first(where: names.contains)
+    }
+
     /// The Application Support folder for `bundleIdentifier` under `root`.
     public static func appSupportDirectory(root: URL) -> URL {
         root.appendingPathComponent(bundleIdentifier, isDirectory: true)

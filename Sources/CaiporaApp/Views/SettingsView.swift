@@ -45,6 +45,10 @@ struct SettingsView: View {
         } message: {
             Text(loginItemError ?? "")
         }
+        .tint(CaiporaTheme.accent)
+        // Same as the main window: the accent is a plain static, so bumping
+        // the identity makes every pane re-read it.
+        .id(model.accentVersion)
     }
 
     private var sidebar: some View {
@@ -160,6 +164,7 @@ struct SettingsView: View {
                     subtitle: "Check for new versions in the background",
                     isOn: automaticUpdatesBinding
                 )
+                .disabled(!updater.canCheckForUpdates)
                 Divider().overlay(CaiporaTheme.divider).padding(.leading, 14)
                 SettingsActionRow(
                     title: "Current version",
@@ -167,7 +172,14 @@ struct SettingsView: View {
                     buttonTitle: "Check Now",
                     action: { updater.checkForUpdates(userInitiated: true) }
                 )
-                .disabled(updater.isChecking || updater.isInstalling || updater.updateAvailable)
+                .disabled(!updater.canCheckForUpdates || updater.isChecking || updater.isInstalling || updater.updateAvailable)
+                if !updater.canCheckForUpdates {
+                    Text("Update checks are available in installed releases using the standard profile.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 14)
+                }
                 if let blocked = updater.blockedUpdate {
                     Divider().overlay(CaiporaTheme.divider).padding(.leading, 14)
                     Text(blockedUpdateMessage(blocked))
@@ -336,7 +348,7 @@ private enum SettingsCategory: CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .automation: "Automation"
-        case .ai: "AI"
+        case .ai: localized("AI")
         case .permissions: "Permissions"
         case .updates: "Updates"
         case .about: "About"

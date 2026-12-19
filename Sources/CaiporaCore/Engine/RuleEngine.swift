@@ -31,6 +31,7 @@ public struct RulePreview: Sendable {
     public let ruleName: String
     public let conditions: [ConditionPreview]
     public let actions: [ActionPreview]
+    public let captures: [String: String]
     /// False when this entry is a diagnostic breakdown for a rule whose
     /// conditions failed on the file (`previewFile(includeNonMatches:)`);
     /// `actions` is empty then — the rule never planned anything.
@@ -40,12 +41,13 @@ public struct RulePreview: Sendable {
     /// conditions; `conditions` then shows the gate.
     public let blockedBySet: String?
 
-    public init(ruleId: String, ruleName: String, conditions: [ConditionPreview], actions: [ActionPreview], matched: Bool = true, blockedBySet: String? = nil) {
+    public init(ruleId: String, ruleName: String, conditions: [ConditionPreview], actions: [ActionPreview], matched: Bool = true, captures: [String: String] = [:], blockedBySet: String? = nil) {
         self.ruleId = ruleId
         self.ruleName = ruleName
         self.blockedBySet = blockedBySet
         self.conditions = conditions
         self.actions = actions
+        self.captures = captures
         self.matched = matched
     }
 }
@@ -190,7 +192,7 @@ public enum RuleEngine {
                 }
                 guard !blockedRuleIds.contains(rule.id) else { continue }
                 if let shouldConsider, !shouldConsider(rule, currentPath) { continue }
-                guard ruleMatches(rule, path: currentPath, depth: currentDepth) else { continue }
+                guard ruleMatches(rule, path: currentPath, depth: currentDepth, root: root) else { continue }
                 if !checkedBusyContents {
                     checkedBusyContents = true
                     if FileReadiness.containsBusyItem(path) { return ([], []) }
@@ -329,15 +331,18 @@ public enum RuleEngine {
                 // rule can't match (say, a photo for a rule that also needs
                 // “Extension is pdf”) is never opened for its contents. Only
                 // rules that match go on to the full per-condition breakdown.
-                if !includeNonMatches, !ruleMatches(rule, path: currentPath, depth: currentDepth) { continue }
+                if includeNonMatches {
+                    if isOwnDestination(rule, path: currentPath, depth: currentDepth, root: root) { continue }
+                } else if !ruleMatches(rule, path: currentPath, depth: currentDepth, root: root) { continue }
                 let conditions = conditionPreviews(rule, path: currentPath)
                 if !hasNoConditions(rule) {
-                    var matchedById: [String: Bool] = [:]
-                    for (condition, preview) in zip(rule.conditions, conditions) {
-                        matchedById[condition.id] = preview.matched
-                    }
+                    // Previews follow group order. Never merge two rows by ID,
+                    // even when a pasted or unsaved draft repeats an ID.
+                    var offset = 0
                     let groupResults = rule.conditionGroups.map { group in
-                        conditionResultsMatch(group.conditions.compactMap { matchedById[$0.id] }, group.match)
+                        let end = offset + group.conditions.count
+                        defer { offset = end }
+                        return conditionResultsMatch(conditions[offset..<end].map(\.matched), group.match)
                     }
                     guard conditionResultsMatch(groupResults, rule.conditionMatch) else {
                         // Chained copies (from earlier rules' actions) are
@@ -349,7 +354,8 @@ public enum RuleEngine {
                                     ruleName: rule.name,
                                     conditions: conditions,
                                     actions: [],
-                                    matched: false
+                                    matched: false,
+                                    captures: namedCaptures(rule, path: currentPath)
                                 )
                             )
                         }
@@ -370,7 +376,8 @@ public enum RuleEngine {
                         ruleId: rule.id,
                         ruleName: rule.name,
                         conditions: conditions,
-                        actions: result.actions
+                        actions: result.actions,
+                        captures: captures
                     )
                 )
 
@@ -405,9 +412,9 @@ public enum RuleEngine {
                 if result.finalPath != currentPath {
                     currentPath = result.finalPath
                     blockedRuleIds.insert(rule.id)
-                    // Preview is intentionally pure: when simulating a rename
-                    // to a path that does not exist yet, keep the current depth.
-                    currentDepth = target.depth
+                    if let root, let depth = pathDepth(root: root, path: currentPath) {
+                        currentDepth = depth
+                    }
                 }
             }
         }
@@ -511,11 +518,16 @@ public enum RuleEngine {
     /// `.any` are order-independent. Used by `run`, which only needs a
     /// yes/no answer; `previewFile` keeps the original order and evaluates
     /// every condition on purpose, to show each one's result in the Dry Run.
-    static func ruleMatches(_ rule: Rule, path: String, depth: Int) -> Bool {
+    static func ruleMatches(_ rule: Rule, path: String, depth: Int, root: String? = nil) -> Bool {
         guard ruleInScope(rule, depth: depth) else { return false }
         guard gatePasses(rule, path: path) else { return false }
-        if hasNoConditions(rule) { return true }
+        // Resolving a dynamic output can itself require a capture from a PDF.
+        // Preserve cheap short-circuiting before resolving the destination.
+        guard hasNoConditions(rule) || matchesConditions(rule, path: path) else { return false }
+        return !isOwnDestination(rule, path: path, depth: depth, root: root)
+    }
 
+    private static func matchesConditions(_ rule: Rule, path: String) -> Bool {
         // Groups are combined lazily too, cheapest group first, so a group
         // that only checks the file type can rule a file out before another
         // group reads its contents.
@@ -808,9 +820,10 @@ public enum RuleEngine {
                         undo: Undo.none.toJSON(),
                         reversible: false,
                         status: .failed,
-                        message: String(describing: error)
+                        message: (error as? LocalizedError)?.errorDescription ?? String(describing: error)
                     )
                 )
+                if error is TokenExpanderError { break }
             }
         }
         return (history, copiedPaths, folderContents, current, stoppedOnTerminal)
@@ -827,7 +840,9 @@ public enum RuleEngine {
 
         for action in sorted {
             do {
-                let plan = try ActionExecutor.plan(action, path: current, root: root)
+                let plan = try TokenExpander.$previewSource.withValue(path) {
+                    try ActionExecutor.plan(action, path: current, root: root)
+                }
                 actions.append(
                     ActionPreview(
                         kind: plan.kind,
@@ -854,15 +869,18 @@ public enum RuleEngine {
                     break
                 }
             } catch {
+                let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
                 actions.append(
                     ActionPreview(
                         kind: action.kind,
-                        description: "Preview unavailable: \(error)",
+                        description: "Preview unavailable: \(reason)",
                         sourcePath: current,
                         targetPath: nil,
-                        status: .wouldSkip
+                        status: .wouldSkip,
+                        warning: reason
                     )
                 )
+                if error is TokenExpanderError { break }
             }
         }
 

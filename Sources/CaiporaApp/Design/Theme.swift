@@ -21,7 +21,7 @@ import AppKit
 /// follows the Light/Dark appearance, Increase Contrast and Reduce
 /// Transparency without per-view work. Text has no token of its own: views
 /// use the system text styles (`.primary`, `.secondary`) directly, which
-/// also follow the user's accent colour.
+/// also follow the accent colour chosen in Settings.
 @MainActor
 enum CaiporaTheme {
     /// The window background, as AppKit draws it.
@@ -44,11 +44,14 @@ enum CaiporaTheme {
                                           dark: NSColor(white: 1, alpha: 0.06))
 
     /// Mutable so the user can pick a preset in Settings. Defaults to the
-    /// accent colour chosen in System Settings.
+    /// brand's own green.
     static var accent: Color = AccentPreset.default.color
+    /// Text and glyphs drawn on a fill of `accent`.
+    static var onAccent: Color = AccentPreset.default.onAccent
 
     static func apply(_ preset: AccentPreset) {
         accent = preset.color
+        onAccent = preset.onAccent
     }
 }
 
@@ -61,16 +64,26 @@ private extension Color {
     }
 }
 
-/// Named accent colour choices offered in Settings. `system` follows the
-/// accent colour set in System Settings and is the default; the others are
-/// Caipora's own fixed colours, kept as overrides for anyone who picked one.
+private extension NSColor {
+    convenience init(hex: UInt32) {
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+/// Named accent colour choices offered in Settings. `caipora` is the brand's
+/// green and the default; `system` follows the accent colour set in System
+/// Settings; the others are fixed colours, kept as overrides for anyone who
+/// picked one.
 enum AccentPreset: String, CaseIterable, Identifiable {
-    case system, blue, purple, pink, red, orange, yellow, green, graphite
+    case caipora, system, blue, purple, pink, red, orange, yellow, green, graphite
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .caipora: return "Caipora"
         case .system: return "System"
         case .blue: return "Blue"
         case .purple: return "Purple"
@@ -85,6 +98,9 @@ enum AccentPreset: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
+        // The brand kit's accent token: Floresta on a light background, a
+        // pale sage on a dark one.
+        case .caipora: return Color(light: NSColor(hex: 0x123D31), dark: NSColor(hex: 0xA5C9A8))
         case .system: return .accentColor
         case .blue: return Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255)
         case .purple: return Color(red: 0.49, green: 0.42, blue: 0.95)
@@ -97,5 +113,30 @@ enum AccentPreset: String, CaseIterable, Identifiable {
         }
     }
 
-    static var `default`: AccentPreset { .system }
+    /// Text that stays legible on a fill of `color`. The brand's Dark Mode
+    /// accent is a pale sage, so its label is the dark ink there.
+    var onAccent: Color {
+        switch self {
+        case .caipora: return Color(light: .white, dark: NSColor(hex: 0x192923))
+        default: return .white
+        }
+    }
+
+    static var `default`: AccentPreset { .caipora }
+}
+
+extension View {
+    /// A prominent button uses the accent fill when its window is active.
+    func onAccent() -> some View {
+        modifier(AccentButtonLabel())
+    }
+}
+
+private struct AccentButtonLabel: ViewModifier {
+    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(appearsActive && isEnabled ? CaiporaTheme.onAccent : Color.primary)
+    }
 }

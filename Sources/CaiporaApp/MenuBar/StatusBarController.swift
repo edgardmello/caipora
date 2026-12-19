@@ -19,7 +19,7 @@ import SwiftUI
 import Combine
 import CaiporaCore
 
-/// Menu-bar item: Caipora glyph with a green/red status dot. Clicking it shows
+/// Menu-bar item: Caipora glyph with a status mark. Clicking it shows
 /// a SwiftUI quick panel (`QuickPanelView`) styled as a dark glass popover,
 /// in place of the old plain `NSMenu`.
 @MainActor
@@ -38,7 +38,7 @@ final class StatusBarController: NSObject {
     private var appearanceObservation: NSKeyValueObservation?
 
     init(model: AppModel, updater: UpdaterManager, onOpenMainWindow: @escaping () -> Void) {
-        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.model = model
         self.updater = updater
         self.onOpenMainWindow = onOpenMainWindow
@@ -106,6 +106,7 @@ final class StatusBarController: NSObject {
         )
         .environmentObject(model)
         .environmentObject(updater)
+        .tint(CaiporaTheme.accent)
 
         let newPopover = NSPopover()
         newPopover.contentViewController = NSHostingController(rootView: panel)
@@ -161,82 +162,55 @@ final class StatusBarController: NSObject {
     }
 
     /// Menu bar glyph: the brand's eye, filled with the colour the menu bar
-    /// gives its own glyphs, with a status dot composited in the bottom-right
-    /// corner (green watching, yellow needs attention) and, when an update is
-    /// available, a larger orange badge with a white ring overlapping the
-    /// top-right corner so it reads at a glance. Paused swaps the eye for the
-    /// brand's paused glyph, which carries a pause sign in that corner, so the
-    /// state is read from the shape and not from colour alone. Not a template
-    /// image, because of the coloured dots.
-    private static func glyph(paused: Bool, needsAttention: Bool, updateAvailable: Bool, size: CGFloat = 18) -> NSImage {
+    /// gives its own glyphs, with a status mark composited in the bottom-right
+    /// corner — a green dot while watching, a yellow triangle when attention
+    /// is needed — and, when an update is available, a larger orange badge
+    /// with a white ring overlapping the top-right corner so it reads at a
+    /// glance. Paused swaps the eye for the brand's paused glyph, which
+    /// carries a pause sign in that corner, so the state is read from the
+    /// shape and not from colour alone. Not a template image, because of the
+    /// coloured marks.
+    private static func glyph(paused: Bool, needsAttention: Bool, updateAvailable: Bool) -> NSImage {
         let template = AppIcons.menuBarGlyph(paused: paused)
-        let image = NSImage(size: NSSize(width: size, height: size))
+        let size = AppIcons.menuBarGlyphSize
+        let bounds = NSRect(origin: .zero, size: size)
+        let image = NSImage(size: size)
         image.lockFocus()
-        if let eye = eyeGlyph(template: template, size: size) {
-            eye.draw(in: NSRect(x: 0, y: 0, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1)
+        if let eye = template ?? fallbackEyeGlyph() {
+            let rect = NSRect(x: (size.width - eye.size.width) / 2, y: (size.height - eye.size.height) / 2,
+                              width: eye.size.width, height: eye.size.height)
+            eye.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+            menuBarTextColor().setFill()
+            bounds.fill(using: .sourceAtop)
         } else {
             menuBarTextColor().set()
-            NSBezierPath(roundedRect: NSRect(x: 2, y: 2, width: size - 4, height: size - 4), xRadius: 3, yRadius: 3).fill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 3), xRadius: 3, yRadius: 3).fill()
         }
-        image.unlockFocus()
 
         // Without the brand glyph there is no pause sign, so the fallback
         // keeps a red dot for it.
-        let dotSize: CGFloat = size / 3
+        let dotSize: CGFloat = 6
         if !paused || template == nil {
-            let dotImage = dot(color: paused ? .systemRed : (needsAttention ? .systemYellow : .systemGreen), size: dotSize)
-            image.lockFocus()
-            dotImage.draw(at: NSPoint(x: size - dotSize - 1, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
-            image.unlockFocus()
+            let dotImage = needsAttention && !paused
+                ? ringedTriangle(color: .systemYellow, size: dotSize)
+                : dot(color: paused ? .systemRed : .systemGreen, size: dotSize)
+            dotImage.draw(at: NSPoint(x: size.width - dotSize - 1, y: 1), from: .zero, operation: .sourceOver, fraction: 1)
         }
         if updateAvailable {
-            let badgeSize: CGFloat = size / 2
+            let badgeSize: CGFloat = 8
             let badgeImage = ringedDot(color: .systemOrange, size: badgeSize)
-            image.lockFocus()
             badgeImage.draw(
-                at: NSPoint(x: size - badgeSize * 0.7, y: size - badgeSize * 0.7),
+                at: NSPoint(x: size.width - badgeSize, y: size.height - badgeSize),
                 from: .zero, operation: .sourceOver, fraction: 1
             )
-            image.unlockFocus()
         }
+        image.unlockFocus()
         return image
     }
 
-    /// `template`, the brand glyph (24 × 20 pt), or without one the `eye.fill`
-    /// system symbol, drawn into a `size` × `size` box as an alpha mask and
-    /// filled with the menu bar's colour, so it stays crisp at any scale and
-    /// Retina factor.
-    private static func eyeGlyph(template: NSImage?, size: CGFloat) -> NSImage? {
-        let glyph: NSImage
-        let rect: NSRect
-        if let template {
-            // Scaled to the box's width.
-            let height = size * 20 / 24
-            rect = NSRect(x: 0, y: (size - height) / 2, width: size, height: height)
-            glyph = template
-        } else {
-            // Rendered smaller than its box so it matches the visual weight
-            // of the system menu bar glyphs around it (which don't fill their box).
-            let config = NSImage.SymbolConfiguration(pointSize: size * 0.78, weight: .regular)
-            guard let symbol = NSImage(systemSymbolName: "eye.fill", accessibilityDescription: "Caipora")?
-                .withSymbolConfiguration(config) else { return nil }
-            let drawSize = symbol.size
-            rect = NSRect(
-                x: (size - drawSize.width) / 2,
-                y: (size - drawSize.height) / 2,
-                width: drawSize.width,
-                height: drawSize.height
-            )
-            glyph = symbol
-        }
-
-        let image = NSImage(size: NSSize(width: size, height: size))
-        image.lockFocus()
-        glyph.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-        menuBarTextColor().set()
-        NSRect(x: 0, y: 0, width: size, height: size).fill(using: .sourceAtop)
-        image.unlockFocus()
-        return image
+    private static func fallbackEyeGlyph() -> NSImage? {
+        NSImage(systemSymbolName: "eye.fill", accessibilityDescription: "Caipora")?
+            .withSymbolConfiguration(.init(pointSize: 16, weight: .regular))
     }
 
     /// The colour the menu bar gives its own glyphs, so the eye reads on a
@@ -266,6 +240,36 @@ final class StatusBarController: NSObject {
         NSBezierPath(ovalIn: NSRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)).fill()
         image.unlockFocus()
         return image
+    }
+
+    /// A triangle with a white ring, so "needs attention" is told apart from
+    /// the round "watching" dot by its shape and not only by its colour.
+    private static func ringedTriangle(color: NSColor, size: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: size, height: size))
+        image.lockFocus()
+        NSColor.white.setFill()
+        triangle(in: NSRect(x: 0, y: 0, width: size, height: size)).fill()
+        let inset = size * 0.22
+        color.setFill()
+        triangle(in: NSRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)).fill()
+        image.unlockFocus()
+        return image
+    }
+
+    /// An upward-pointing triangle whose corners are rounded by a stroke
+    /// with round joins; the caller's fill colour is used, and the shape
+    /// stays inside `rect`.
+    private static func triangle(in rect: NSRect) -> NSBezierPath {
+        let radius = max(rect.width * 0.12, 0.5)
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: rect.midX, y: rect.maxY - radius))
+        path.line(to: NSPoint(x: rect.maxX - radius, y: rect.minY + radius))
+        path.line(to: NSPoint(x: rect.minX + radius, y: rect.minY + radius))
+        path.close()
+        path.lineJoinStyle = .round
+        path.lineWidth = radius * 2
+        path.stroke()
+        return path
     }
 }
 
