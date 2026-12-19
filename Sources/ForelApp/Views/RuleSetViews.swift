@@ -196,9 +196,9 @@ struct RuleSetEditorView: View {
                 Section {
                     Toggle("Stop after this set", isOn: $set.stopsAfter)
                 } footer: {
-                    Text(set.stopsAfter
+                    Text(localized(set.stopsAfter
                          ? "A file that passes the gate is only handled by this set: rules after it in the folder don't see it."
-                         : "Rules after the set still see files that passed the gate, unless a rule in the set moved them away.")
+                         : "Rules after the set still see files that passed the gate, unless a rule in the set moved them away."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

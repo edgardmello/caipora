@@ -236,8 +236,8 @@ struct RuleListView: View {
                     Button("Cancel", role: .cancel) {}
                 } message: { link in
                     Text(link.folderIds.count > 1
-                         ? "The set and its rules are removed from all \(link.folderIds.count) folders it's in. To keep it elsewhere, uncheck this folder in Edit Set instead. Past activity stays in Activity."
-                         : "Its rules are deleted too. To keep the rules on their own, choose Ungroup instead. Past activity stays in Activity.")
+                         ? String(localized: "The set and its rules are removed from all \(link.folderIds.count) folders it's in. To keep it elsewhere, uncheck this folder in Edit Set instead. Past activity stays in Activity.")
+                         : String(localized: "Its rules are deleted too. To keep the rules on their own, choose Ungroup instead. Past activity stays in Activity."))
                 }
                 .onReceive(model.$pendingEditRule) { rule in
                     guard let rule else { return }
