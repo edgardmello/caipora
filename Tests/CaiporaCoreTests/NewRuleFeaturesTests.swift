@@ -100,6 +100,22 @@ import PDFKit
         #expect(FileManager.default.fileExists(atPath: (dir.path as NSString).appendingPathComponent("IPTU/2026/bill.txt")))
     }
 
+    @Test func upperCaseExtensionFolderMatchesInDryRunAndRun() throws {
+        let dir = TempDir()
+        let file = dir.file("photo.webp")
+        var rule = makeRule(name: "Images")
+        rule.conditions = [makeCondition(.extension_, .is, "webp", ruleId: rule.id)]
+        let destination = (dir.path as NSString).appendingPathComponent("Imagens/{extension|upper}")
+        rule.actions = [makeAction(.moveToFolder, .object([ActionParam.destination: .string(destination)]), ruleId: rule.id)]
+        let expected = (dir.path as NSString).appendingPathComponent("Imagens/WEBP/photo.webp")
+
+        let preview = try #require(RuleEngine.previewFile(path: file, depth: 0, rules: [rule], root: dir.path))
+        #expect(preview.rules.first?.actions.first?.targetPath == expected)
+
+        _ = RuleEngine.run(path: file, depth: 0, rules: [rule], batchId: "b", root: dir.path)
+        #expect(FileManager.default.fileExists(atPath: expected))
+    }
+
     @Test func capturedSlashesCannotCreateFolders() throws {
         let value = try TokenExpander.$captures.withValue(["when": "12/05"]) {
             try TokenExpander.expand("{when}", path: "/tmp/x.txt")
