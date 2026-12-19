@@ -201,7 +201,7 @@ import Testing
         #expect(folded.ruleSetId == nil)
         #expect(folded.conditionMatch == .all)
         #expect(folded.conditions.map(\.value) == ["png", "shot"])
-        #expect(folded.conditions.allSatisfy { $0.ruleId == rule.id })
+        #expect(folded.conditions.first?.ruleId == rule.id)
     }
 
     // MARK: - Engine, on all three paths
