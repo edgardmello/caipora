@@ -506,6 +506,7 @@ public enum RuleReviewer {
 
     static var tokenCatalog: String {
         TokenExpander.builtInTokens.map { "- {\($0.token)}: \($0.meaning)" }.joined(separator: "\n")
+            + "\n- Any of these can end in |upper, |lower or |title to change its letter case, e.g. {extension|upper} gives PNG"
     }
 
     // MARK: Prompt

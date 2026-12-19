@@ -87,6 +87,12 @@ public enum TokenExpander {
             guard let (body, end) = scanContentToken(in: template, from: bodyStart) else {
                 throw TokenExpanderError.unterminatedToken(String(template[opening...].prefix(60)))
             }
+            if let (token, transform) = builtInTransform(body) {
+                // `{extension|upper}`: a built-in token, then its case changed.
+                result += transform(try expand("{\(token)}", path: path, now: now))
+                start = end
+                continue
+            }
             switch body {
             case "name": result += stem
             case "extension": result += ext
@@ -143,6 +149,24 @@ public enum TokenExpander {
         ("size", "the file size, e.g. 1.2MB"),
     ]
 
+    /// Letter-case changes a built-in token can end with, as in
+    /// `{extension|upper}` (PNG) or `{name|title}`.
+    static let caseTransforms: [String: @Sendable (String) -> String] = [
+        "upper": { $0.uppercased() },
+        "lower": { $0.lowercased() },
+        "title": { $0.lowercased().capitalized },
+    ]
+
+    /// `token|transform` when `token` is built in and `transform` changes
+    /// letter case. On a capture name, `|` keeps meaning "fallback value".
+    static func builtInTransform(_ body: String) -> (token: String, transform: @Sendable (String) -> String)? {
+        guard let pipe = body.firstIndex(of: "|") else { return nil }
+        let token = String(body[..<pipe])
+        guard builtInTokens.contains(where: { $0.token == token }),
+              let transform = caseTransforms[String(body[body.index(after: pipe)...])] else { return nil }
+        return (token, transform)
+    }
+
     /// Capture references outside embedded regexes and AI questions.
     static func captureReferences(in template: String) -> [(name: String, hasDefault: Bool)] {
         guard template.contains("{") else { return [] }
@@ -154,7 +178,7 @@ public enum TokenExpander {
             if body.hasPrefix("content:") || body.hasPrefix("ai:") { continue }
             let parts = body.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
             let name = String(parts[0])
-            if builtInTokens.contains(where: { $0.token == body }) { continue }
+            if builtInTokens.contains(where: { $0.token == body }) || builtInTransform(body) != nil { continue }
             references.append((name, parts.count == 2 && !parts[1].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
         return references
@@ -173,6 +197,15 @@ public enum TokenExpander {
     /// previews in the rule editor before a concrete file exists to
     /// evaluate against.
     public static func previewExpand(_ template: String, now: Date = Date()) -> String {
+        var template = template
+        for item in builtInTokens {
+            for (name, transform) in caseTransforms where template.contains("{\(item.token)|\(name)}") {
+                template = template.replacingOccurrences(
+                    of: "{\(item.token)|\(name)}",
+                    with: transform(previewExpand("{\(item.token)}", now: now))
+                )
+            }
+        }
         let common = substituteCommonTokens(template, name: "file", extension: "txt", now: now)
             .replacingOccurrences(of: "{date_modified}", with: dayFormatter.string(from: now))
             .replacingOccurrences(of: "{date_created}", with: dayFormatter.string(from: now))

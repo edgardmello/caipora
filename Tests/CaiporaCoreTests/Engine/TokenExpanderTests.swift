@@ -43,6 +43,20 @@ struct TokenExpanderTests {
         #expect(try TokenExpander.expand("{name}", path: "/tmp/{client}.txt") == "{client}")
     }
 
+    @Test func builtInTokensCanChangeLetterCase() throws {
+        let dir = TempDir()
+        let file = dir.file("holiday photo.png")
+
+        #expect(try TokenExpander.expand("Images/{extension|upper}", path: file) == "Images/PNG")
+        #expect(try TokenExpander.expand("{name|title}.{extension}", path: file) == "Holiday Photo.png")
+        #expect(try TokenExpander.expand("{name|upper}", path: file, now: fixedDate()) == "HOLIDAY PHOTO")
+        #expect(try TokenExpander.expand("{extension|lower}", path: dir.file("SCAN.JPG")) == "jpg")
+        #expect(TokenExpander.unknownTokens(in: "{extension|upper}/{name|title}").isEmpty)
+        #expect(TokenExpander.previewExpand("Images/{extension|upper}") == "Images/TXT")
+        // On a capture, `|` still gives the fallback value.
+        #expect(try TokenExpander.expand("{client|upper}", path: file) == "upper")
+    }
+
     @Test func unknownTokensExcludeBuiltInsAndEmbeddedPatterns() {
         #expect(TokenExpander.unknownTokens(in: "{year}-{month}-{day}/{name}.{extension}").isEmpty)
         #expect(TokenExpander.unknownTokens(in: "{date}/{date}/{today}") == ["{date}", "{today}"])
