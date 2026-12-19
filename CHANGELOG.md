@@ -7,6 +7,8 @@ All notable changes to Caipora are documented here. Format loosely follows
 
 ### Added
 
+- Ask AI (toolbar of the rules list, or the rule editor's footer): describe what you want in plain words and the AI writes the rule from what Forel can do, showing it as a flow — the folder, the checks, the steps — before you add it to the folder; it opens in the editor, disabled, for you to check, test and turn on. In the Explain tab the AI explains a rule in plain words — when it runs, what it checks, what it does, what to watch out for — as a step-by-step walkthrough, and you can ask follow-up questions in either tab. Settings ▸ AI explains what is sent to the service.
+- Rule sets: group a folder's rules into named, collapsible blocks with a gate — conditions a file must meet to reach the set's rules (for example “Kind is image”), so those rules only need the detail (“is PNG”). A set can be turned off as a whole, can stop later rules from seeing files that entered it, and can run in several folders at once: edit it once and every folder gets the change. Create one with New Rule ▸ New Rule Set… (⌥⌘N) or by right-clicking selected rules ▸ Group in New Set…; drag rules in and out of a set, or use Move to Set / Remove from Set. Dry Run and Explain a File say when a file was kept out by a set's gate. Shared and exported rules carry their set's gate in their own conditions.
 - Text conditions (Name, File path, Finder comment, Spotlight, download metadata, and Contents with a regex) have an “Ignore case” option: with it on, CleanShot, cleanshot and CLEANSHOT all match, without writing a regex. Existing rules keep comparing case-sensitively until the option is turned on.
 
 ### Changed
@@ -26,6 +28,7 @@ All notable changes to Caipora are documented here. Format loosely follows
 
 - The rule editor is titled “New Rule” when creating a rule and “Edit Rule” only when editing an existing one.
 - The rules table's Actions menu offers Enable All / Disable All for the folder again, with or without a selection, and rules can be dragged to a new position in execution order again (Move Up / Move Down stay for a single step).
+- Duplicating a rule, or exporting and importing it, keeps the “Ignore case” option of its text conditions.
 
 ## [1.4.0] - 2026-11-28
 

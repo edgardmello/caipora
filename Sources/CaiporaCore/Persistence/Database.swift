@@ -31,7 +31,7 @@ extension ISO8601DateFormatter {
 /// `~/Library/Application Support/<AppIdentity.bundleIdentifier>/caipora.db`
 /// (copied on first launch from an earlier identifier's folder) keeps working.
 public final class Database: @unchecked Sendable {
-    public static let currentSchemaVersion: Int64 = 13
+    public static let currentSchemaVersion: Int64 = 14
 
     private let handle: OpaquePointer
     private let lock = NSLock()
@@ -470,9 +470,14 @@ public final class Database: @unchecked Sendable {
     }
 
     public func deleteFolder(_ id: String) throws {
-        let stmt = try statement("DELETE FROM watched_folders WHERE id=?1")
-        stmt.bind(1, id)
-        try stmt.runToCompletion()
+        try transaction {
+            // Sets that are also in other folders keep their rules there.
+            try rehomeSetRules(leavingFolder: id)
+            let stmt = try statement("DELETE FROM watched_folders WHERE id=?1")
+            stmt.bind(1, id)
+            try stmt.runToCompletion()
+            try deleteOrphanRuleSets()
+        }
     }
 
     public func updateFolderPath(_ id: String, path: String) throws {
@@ -520,14 +525,56 @@ public final class Database: @unchecked Sendable {
         return Int(stmt.columnInt64(0))
     }
 
-    public func listRules(folderId: String) throws -> [Rule] {
+    /// The folder's rules in run order, each set's rules where the set is,
+    /// carrying the set's gate (`Rule.ruleSet`). Rules of a set that is off
+    /// (everywhere or only here) are left out unless
+    /// `includingInactiveSets`: the engine never sees them, the rule list
+    /// shows them.
+    public func listRules(folderId: String, includingInactiveSets: Bool = false) throws -> [Rule] {
+        try listFolderLayout(folderId: folderId).flatMap { item -> [Rule] in
+            switch item {
+            case .rule(let rule):
+                return [rule]
+            case .set(let link, let rules):
+                return link.isActive || includingInactiveSets ? rules : []
+            }
+        }
+    }
+
+    /// The folder's list as it is arranged: rules on their own and sets,
+    /// by priority (they share one order).
+    public func listFolderLayout(folderId: String) throws -> [FolderLayoutItem] {
+        var entries: [(priority: Int64, createdAt: String, item: FolderLayoutItem)] = []
+        for rule in try loadRules(where: "folder_id=?1 AND rule_set_id IS NULL", folderId) {
+            entries.append((rule.priority, rule.createdAt, .rule(rule)))
+        }
+        for link in try listRuleSetLinks(folderId: folderId) {
+            let context = RuleSetContext(link.set)
+            let rules = try loadRules(where: "rule_set_id=?1", link.set.id).map { rule -> Rule in
+                var rule = rule
+                rule.ruleSet = context
+                return rule
+            }
+            entries.append((link.priority, link.set.createdAt, .set(link, rules: rules)))
+        }
+        return entries
+            .enumerated()
+            .sorted { a, b in
+                if a.element.priority != b.element.priority { return a.element.priority < b.element.priority }
+                if a.element.createdAt != b.element.createdAt { return a.element.createdAt < b.element.createdAt }
+                return a.offset < b.offset
+            }
+            .map(\.element.item)
+    }
+
+    func loadRules(where clause: String, _ value: String) throws -> [Rule] {
         let stmt = try statement(
             """
-            SELECT id, folder_id, name, enabled, condition_match, recursion_depth, priority, created_at
-            FROM rules WHERE folder_id=?1 ORDER BY priority, created_at
+            SELECT id, folder_id, name, enabled, condition_match, recursion_depth, priority, created_at, rule_set_id
+            FROM rules WHERE \(clause) ORDER BY priority, created_at
             """
         )
-        stmt.bind(1, folderId)
+        stmt.bind(1, value)
         var rules: [Rule] = []
         while try stmt.step() {
             let depth = stmt.columnInt64(5)
@@ -540,7 +587,8 @@ public final class Database: @unchecked Sendable {
                     conditionMatch: ConditionMatch(rawValue: stmt.columnText(4)) ?? .all,
                     recursionDepth: depth >= 0 ? depth : nil,
                     priority: stmt.columnInt64(6),
-                    createdAt: stmt.columnText(7)
+                    createdAt: stmt.columnText(7),
+                    ruleSetId: stmt.columnTextOrNil(8)
                 )
             )
         }
@@ -558,9 +606,25 @@ public final class Database: @unchecked Sendable {
         return stmt.columnText(0)
     }
 
-    private func nextRulePriority(folderId: String) throws -> Int64 {
-        let stmt = try statement("SELECT COALESCE(MAX(priority) + 1, 0) FROM rules WHERE folder_id=?1")
+    /// The next place in the folder's list, counting rules on their own
+    /// and the sets placed there (they share one order).
+    func nextRulePriority(folderId: String) throws -> Int64 {
+        let stmt = try statement(
+            """
+            SELECT MAX(
+                (SELECT COALESCE(MAX(priority) + 1, 0) FROM rules WHERE folder_id=?1 AND rule_set_id IS NULL),
+                (SELECT COALESCE(MAX(priority) + 1, 0) FROM rule_set_folders WHERE folder_id=?1)
+            )
+            """
+        )
         stmt.bind(1, folderId)
+        _ = try stmt.step()
+        return stmt.columnInt64(0)
+    }
+
+    private func nextRulePriority(ruleSetId: String) throws -> Int64 {
+        let stmt = try statement("SELECT COALESCE(MAX(priority) + 1, 0) FROM rules WHERE rule_set_id=?1")
+        stmt.bind(1, ruleSetId)
         _ = try stmt.step()
         return stmt.columnInt64(0)
     }
@@ -570,11 +634,11 @@ public final class Database: @unchecked Sendable {
     }
 
     private func insertRuleRow(_ rule: Rule) throws {
-        let priority = try nextRulePriority(folderId: rule.folderId)
+        let priority = try rule.ruleSetId.map { try nextRulePriority(ruleSetId: $0) } ?? nextRulePriority(folderId: rule.folderId)
         let stmt = try statement(
             """
-            INSERT INTO rules (id, folder_id, name, enabled, condition_match, recursion_depth, priority, created_at)
-            VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+            INSERT INTO rules (id, folder_id, name, enabled, condition_match, recursion_depth, priority, created_at, rule_set_id)
+            VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)
             """
         )
         stmt.bind(1, rule.id)
@@ -585,6 +649,7 @@ public final class Database: @unchecked Sendable {
         stmt.bind(6, rule.recursionDepth ?? -1)
         stmt.bind(7, priority)
         stmt.bind(8, rule.createdAt)
+        stmt.bind(9, rule.ruleSetId)
         try stmt.runToCompletion()
 
         for (position, group) in rule.conditionGroups.enumerated() {
@@ -724,7 +789,8 @@ public final class Database: @unchecked Sendable {
             throw SQLiteError("This folder already has a linked version of the rule.")
         }
         let priority = try nextRulePriority(folderId: folderId)
-        let stmt = try statement("UPDATE rules SET folder_id=?1, priority=?2 WHERE id=?3")
+        // A rule moved to another folder leaves its set.
+        let stmt = try statement("UPDATE rules SET folder_id=?1, priority=?2, rule_set_id=NULL WHERE id=?3")
         stmt.bind(1, folderId)
         stmt.bind(2, priority)
         stmt.bind(3, ruleId)
@@ -738,27 +804,22 @@ public final class Database: @unchecked Sendable {
         try stmt.runToCompletion()
     }
 
+    /// Saves a new run order for every rule in the folder, sets' rules
+    /// included. Each rule stays in its set; a set takes the place of its
+    /// first rule (see `FolderLayout.refs(afterReordering:current:)`).
     public func reorderRules(folderId: String, ruleIds: [String]) throws {
-        let current = try listRules(folderId: folderId)
-        guard current.count == ruleIds.count else {
+        let current = FolderLayout.refs(try listFolderLayout(folderId: folderId))
+        let all = FolderLayout.flatIds(current)
+        guard all.count == ruleIds.count else {
             throw SQLiteError("reorder must include every rule in the folder")
         }
         guard Set(ruleIds).count == ruleIds.count else {
             throw SQLiteError("reorder contains duplicate rule ids")
         }
-        guard Set(ruleIds) == Set(current.map(\.id)) else {
+        guard Set(ruleIds) == Set(all) else {
             throw SQLiteError("reorder contains unknown or missing rule ids")
         }
-
-        try transaction {
-            for (index, ruleId) in ruleIds.enumerated() {
-                let stmt = try statement("UPDATE rules SET priority=?1 WHERE id=?2 AND folder_id=?3")
-                stmt.bind(1, Int64(index))
-                stmt.bind(2, ruleId)
-                stmt.bind(3, folderId)
-                try stmt.runToCompletion()
-            }
-        }
+        try arrangeFolder(folderId: folderId, layout: FolderLayout.refs(afterReordering: ruleIds, current: current))
     }
 
     // MARK: - Conditions

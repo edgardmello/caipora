@@ -292,6 +292,13 @@ public struct Rule: Codable, Equatable, Sendable {
     public var actions: [Action]
     public var priority: Int64
     public var createdAt: String
+    /// The set the rule belongs to, if any. Saved with the rule but not
+    /// exported: a shared or exported rule carries its set's gate instead
+    /// (see `foldingSetGate()`).
+    public var ruleSetId: String?
+    /// The set's gate and settings, filled in by `Database.listRules` for
+    /// the engine. Never saved.
+    public var ruleSet: RuleSetContext?
 
     private enum CodingKeys: String, CodingKey {
         case id, folderId = "folderId", name, enabled, conditionMatch, recursionDepth = "recursionDepth"
@@ -318,6 +325,8 @@ public struct Rule: Codable, Equatable, Sendable {
         actions = try c.decodeIfPresent([Action].self, forKey: .actions) ?? []
         priority = try c.decodeIfPresent(Int64.self, forKey: .priority) ?? 0
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ISO8601DateFormatter.caiporaUTC.string(from: Date())
+        ruleSetId = nil
+        ruleSet = nil
     }
 
     /// Encodes the grouped format only; the flat `conditions` key exists for
@@ -355,6 +364,11 @@ public struct Rule: Codable, Equatable, Sendable {
         copy.actions = actions.map {
             Action(ruleId: newId, kind: $0.kind, params: $0.params, position: $0.position)
         }
+        // A copy in the same folder stays in the same set.
+        if folderId == nil || folderId == self.folderId {
+            copy.ruleSetId = ruleSetId
+            copy.ruleSet = ruleSet
+        }
         return copy
     }
 
@@ -363,7 +377,7 @@ public struct Rule: Codable, Equatable, Sendable {
             ConditionGroup(
                 match: group.match,
                 conditions: group.conditions.map {
-                    Condition(ruleId: ruleId, kind: $0.kind, operator: $0.operator, value: $0.value)
+                    Condition(ruleId: ruleId, kind: $0.kind, operator: $0.operator, value: $0.value, caseInsensitive: $0.caseInsensitive)
                 }
             )
         }
@@ -390,10 +404,13 @@ public struct Rule: Codable, Equatable, Sendable {
         conditionGroups: [ConditionGroup]? = nil,
         actions: [Action] = [],
         priority: Int64 = 0,
-        createdAt: String = ISO8601DateFormatter.caiporaUTC.string(from: Date())
+        createdAt: String = ISO8601DateFormatter.caiporaUTC.string(from: Date()),
+        ruleSetId: String? = nil
     ) {
         self.id = id
         self.folderId = folderId
+        self.ruleSetId = ruleSetId
+        self.ruleSet = nil
         self.name = name
         self.enabled = enabled
         self.conditionMatch = conditionMatch

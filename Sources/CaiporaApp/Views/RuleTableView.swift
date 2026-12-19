@@ -24,154 +24,188 @@ import CaiporaCore
 /// Move Up / Move Down for a single step.
 struct RuleTableView: View {
     @EnvironmentObject var model: AppModel
-    let rules: [Rule]
+    /// Set headers and rules, in run order.
+    let rows: [RuleTableRow]
     let orderById: [String: Int]
     let matchHints: [String: String]
     /// For Move to / Copy to in the context menu.
     let otherFolders: [WatchedFolder]
     let onEdit: (Rule) -> Void
     let onReview: (Rule) -> Void
+    let onExplain: (Rule) -> Void
     let onDelete: ([Rule]) -> Void
+    let onDeleteSet: (RuleSetLink) -> Void
+
+    private var rules: [Rule] { rows.compactMap(\.rule) }
 
     var body: some View {
-        Table(of: Rule.self, selection: $model.selectedRuleIds) {
-            TableColumn("On") { rule in
-                Toggle("", isOn: Binding(get: { rule.enabled }, set: { model.toggleRule(rule, enabled: $0) }))
-                    .toggleStyle(.checkbox)
-                    .labelsHidden()
-                    .help(rule.enabled ? "Disable this rule" : "Enable this rule")
+        Table(of: RuleTableRow.self, selection: $model.selectedRuleIds) {
+            TableColumn("On") { row in
+                switch row.kind {
+                case .header(let link, _):
+                    Toggle("", isOn: Binding(get: { link.isActive }, set: { model.toggleRuleSetHere(link, enabled: $0) }))
+                        .toggleStyle(.checkbox)
+                        .labelsHidden()
+                        .disabled(!link.set.enabled)
+                        .help(link.set.enabled
+                              ? (link.enabled ? "Turn this set off in this folder" : "Turn this set on in this folder")
+                              : "This set is off in every folder. Turn it on in Edit Set.")
+                case .rule(let rule):
+                    Toggle("", isOn: Binding(get: { rule.enabled }, set: { model.toggleRule(rule, enabled: $0) }))
+                        .toggleStyle(.checkbox)
+                        .labelsHidden()
+                        .help(rule.enabled ? "Disable this rule" : "Enable this rule")
+                }
             }
             .width(28)
 
-            TableColumn("#") { rule in
-                Text("\(orderById[rule.id] ?? 0)")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Color.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            TableColumn("#") { row in
+                switch row.kind {
+                case .header(let link, _):
+                    let folded = model.collapsedRuleSetIds.contains(link.set.id)
+                    Button {
+                        if folded { model.collapsedRuleSetIds.remove(link.set.id) } else { model.collapsedRuleSetIds.insert(link.set.id) }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .rotationEffect(.degrees(folded ? 0 : 90))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(folded ? "Show the rules in this set" : "Hide the rules in this set")
+                case .rule(let rule):
+                    Text("\(orderById[rule.id] ?? 0)")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Color.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .width(28)
             .alignment(.leading)
 
-            TableColumn("Name") { rule in
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        Text(rule.name)
-                            .font(.callout.weight(.medium))
+            TableColumn("Name") { row in
+                switch row.kind {
+                case .header(let link, _):
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.stack.3d.up")
+                            .foregroundStyle(CaiporaTheme.accent)
+                        Text(link.set.name)
+                            .font(.callout.weight(.semibold))
                             .lineLimit(1)
-                        if let linked = model.linkedFolderCounts[rule.id] {
-                            Image(systemName: "link")
+                        if link.folderIds.count > 1 {
+                            Text("\(link.folderIds.count) folders")
                                 .font(.caption)
                                 .foregroundStyle(Color.secondary)
-                                .help("Shared with \(linked) other folder\(linked == 1 ? "" : "s")")
+                                .help("This set runs in \(link.folderIds.count) folders. Editing it changes it in all of them.")
                         }
                     }
-                    if let hint = matchHints[rule.id] {
-                        Text(hint)
-                            .font(.caption)
-                            .foregroundStyle(CaiporaTheme.accent)
-                            .lineLimit(1)
+                    .opacity(link.isActive ? 1 : 0.55)
+                case .rule(let rule):
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(rule.name)
+                                .font(.callout.weight(.medium))
+                                .lineLimit(1)
+                            if let linked = model.linkedFolderCounts[rule.id] {
+                                Image(systemName: "link")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.secondary)
+                                    .help("Shared with \(linked) other folder\(linked == 1 ? "" : "s")")
+                            }
+                        }
+                        if let hint = matchHints[rule.id] {
+                            Text(hint)
+                                .font(.caption)
+                                .foregroundStyle(CaiporaTheme.accent)
+                                .lineLimit(1)
+                        }
                     }
+                    // Rules in a set sit under its header.
+                    .padding(.leading, rule.ruleSetId == nil ? 0 : 18)
+                    .opacity(rule.enabled && isActive(rule) ? 1 : 0.55)
                 }
-                .opacity(rule.enabled ? 1 : 0.55)
             }
             .width(min: 120, ideal: 180)
 
-            TableColumn("If") { rule in
-                Text(RuleSummary.conditions(rule))
+            TableColumn("If") { row in
+                let text = row.link.map { RuleSetSummary.gate($0.set) } ?? row.rule.map { RuleSummary.conditions($0) } ?? ""
+                Text(text)
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
-                    .help(RuleSummary.conditions(rule))
+                    .help(text)
             }
             .width(min: 120, ideal: 220)
             .alignment(.leading)
 
-            TableColumn("Then") { rule in
-                Text(RuleSummary.actions(rule))
+            TableColumn("Then") { row in
+                let text: String = {
+                    switch row.kind {
+                    case .header(let link, let count): return RuleSetSummary.contents(ruleCount: count, stopsAfter: link.set.stopsAfter)
+                    case .rule(let rule): return RuleSummary.actions(rule)
+                    }
+                }()
+                Text(text)
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
-                    .help(RuleSummary.actions(rule))
+                    .help(text)
             }
             .width(min: 120, ideal: 200)
             .alignment(.leading)
 
-            TableColumn("Runs") { rule in
-                let stats = model.runStats(for: rule)
-                let runs = (stats?.successCount ?? 0) + (stats?.failedCount ?? 0)
-                HStack(spacing: 4) {
-                    Text(runs == 0 ? "—" : "\(runs)")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Color.secondary)
-                    if let failed = stats?.failedCount, failed > 0 {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+            TableColumn("Runs") { row in
+                if let rule = row.rule {
+                    let stats = model.runStats(for: rule)
+                    let runs = (stats?.successCount ?? 0) + (stats?.failedCount ?? 0)
+                    HStack(spacing: 4) {
+                        Text(runs == 0 ? "—" : "\(runs)")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(Color.secondary)
+                        if let failed = stats?.failedCount, failed > 0 {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help("Last 30 days: \(stats?.successCount ?? 0) successful, \(stats?.failedCount ?? 0) failed")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help("Last 30 days: \(stats?.successCount ?? 0) successful, \(stats?.failedCount ?? 0) failed")
             }
             .width(56)
             .alignment(.leading)
         } rows: {
-            ForEach(rules) { rule in
-                TableRow(rule)
-                    .draggable(rule.id)
+            ForEach(rows) { row in
+                TableRow(row)
+                    .draggable(row.id)
             }
             .dropDestination(for: String.self) { index, ids in
-                dropRules(ids, at: index)
+                guard let id = ids.first else { return }
+                model.drop(id, at: RuleTableRow.dropAnchor(at: index, in: rows))
             }
         }
         .contextMenu(forSelectionType: String.self) { ids in
-            let targets = rules.filter { ids.contains($0.id) }
-            if targets.count == 1, let rule = targets.first {
-                Button("Edit…") { onEdit(rule) }
-                if model.aiSettings.enabled {
-                    Button("Review with AI…") { onReview(rule) }
-                }
-                Divider()
-                Button("Move Up") { model.moveSelectedRule(by: -1) }
-                    .disabled(orderById[rule.id] == 1)
-                Button("Move Down") { model.moveSelectedRule(by: 1) }
-                    .disabled(orderById[rule.id] == rules.count)
-                Divider()
-                Button("Duplicate") { model.duplicateRule(rule) }
-                Button("Copy Share Link") { model.copyShareLink(for: rule) }
-                if !otherFolders.isEmpty {
-                    Menu("Move to") {
-                        ForEach(otherFolders, id: \.id) { folder in
-                            Button((folder.path as NSString).lastPathComponent) {
-                                model.moveRule(rule, toFolder: folder.id)
-                            }
-                        }
-                    }
-                    Menu("Copy to") {
-                        ForEach(otherFolders, id: \.id) { folder in
-                            Button((folder.path as NSString).lastPathComponent) {
-                                model.duplicateRule(rule, toFolder: folder.id)
-                            }
-                        }
-                    }
-                }
-                Divider()
-                Button(rule.enabled ? "Disable" : "Enable") {
-                    model.toggleRule(rule, enabled: !rule.enabled)
-                }
-                Divider()
-                Button("Delete…", role: .destructive) { onDelete(targets) }
-            } else if !targets.isEmpty {
-                Button("Enable") { model.setRulesEnabled(targets, true) }
-                Button("Disable") { model.setRulesEnabled(targets, false) }
-                Divider()
-                Button("Duplicate \(targets.count) Rules") { targets.forEach { model.duplicateRule($0) } }
-                Button("Delete \(targets.count) Rules…", role: .destructive) { onDelete(targets) }
+            if ids.count == 1, let setId = ids.first.flatMap(RuleSetRowID.setId),
+               let link = model.folderRuleSets.first(where: { $0.set.id == setId }) {
+                setMenu(link)
+            } else {
+                ruleMenu(rules.filter { ids.contains($0.id) })
             }
         } primaryAction: { ids in
-            guard ids.count == 1, let rule = rules.first(where: { ids.contains($0.id) }) else { return }
-            onEdit(rule)
+            guard ids.count == 1, let id = ids.first else { return }
+            if let setId = RuleSetRowID.setId(id), let link = model.folderRuleSets.first(where: { $0.set.id == setId }) {
+                model.editRuleSet(link)
+            } else if let rule = rules.first(where: { $0.id == id }) {
+                onEdit(rule)
+            }
         }
         .onKeyPress(.return) {
+            if let setId = model.selectedRuleSetId, let link = model.folderRuleSets.first(where: { $0.set.id == setId }) {
+                model.editRuleSet(link)
+                return .handled
+            }
             guard let rule = model.selectedRule else { return .ignored }
             onEdit(rule)
             return .handled
@@ -179,15 +213,97 @@ struct RuleTableView: View {
         .scrollContentBackground(.hidden)
     }
 
-    /// Reorders execution order after a drag: the dragged rule goes where the
-    /// row at `index` is now (or after the last row). Worked out on the
-    /// folder's full rule list, so it also lands sensibly while a search
-    /// filters the table. See `RuleOrdering.idsAfterDrop`.
-    private func dropRules(_ ids: [String], at index: Int) {
-        guard let id = ids.first,
-              let ordered = RuleOrdering.idsAfterDrop(all: model.rules.map(\.id), visible: rules.map(\.id), dragging: id, at: index)
-        else { return }
-        model.reorderRules(ordered)
+    private func isActive(_ rule: Rule) -> Bool {
+        guard let setId = rule.ruleSetId else { return true }
+        return model.folderRuleSets.first { $0.set.id == setId }?.isActive ?? true
+    }
+
+    @ViewBuilder
+    private func setMenu(_ link: RuleSetLink) -> some View {
+        Button("Edit Set…") { model.editRuleSet(link) }
+        Button("New Rule in Set") { model.startNewRule(inSet: link.set.id) }
+        Divider()
+        Button("Move Up") { model.moveSelectedRule(by: -1) }
+            .disabled(!model.canMoveSelection(by: -1))
+        Button("Move Down") { model.moveSelectedRule(by: 1) }
+            .disabled(!model.canMoveSelection(by: 1))
+        Divider()
+        Button(link.enabled ? "Turn Off in This Folder" : "Turn On in This Folder") {
+            model.toggleRuleSetHere(link, enabled: !link.enabled)
+        }
+        .disabled(!link.set.enabled)
+        if link.folderIds.count == 1 {
+            Button("Ungroup") { model.ungroupRuleSet(link) }
+                .help("The rules stay in this folder, on their own, where the set was. The gate is dropped.")
+        }
+        Divider()
+        Button("Delete Set…", role: .destructive) { onDeleteSet(link) }
+    }
+
+    @ViewBuilder
+    private func ruleMenu(_ targets: [Rule]) -> some View {
+        if targets.count == 1, let rule = targets.first {
+            Button("Edit…") { onEdit(rule) }
+            if model.aiSettings.enabled {
+                Button("Review with AI…") { onReview(rule) }
+                Button("Explain with AI…") { onExplain(rule) }
+            }
+            Divider()
+            Button("Move Up") { model.moveSelectedRule(by: -1) }
+                .disabled(!model.canMoveSelection(by: -1))
+            Button("Move Down") { model.moveSelectedRule(by: 1) }
+                .disabled(!model.canMoveSelection(by: 1))
+            setMembershipMenu(rule)
+            Divider()
+            Button("Duplicate") { model.duplicateRule(rule) }
+            Button("Copy Share Link") { model.copyShareLink(for: rule) }
+            if !otherFolders.isEmpty {
+                Menu("Move to") {
+                    ForEach(otherFolders, id: \.id) { folder in
+                        Button((folder.path as NSString).lastPathComponent) {
+                            model.moveRule(rule, toFolder: folder.id)
+                        }
+                    }
+                }
+                Menu("Copy to") {
+                    ForEach(otherFolders, id: \.id) { folder in
+                        Button((folder.path as NSString).lastPathComponent) {
+                            model.duplicateRule(rule, toFolder: folder.id)
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button(rule.enabled ? "Disable" : "Enable") {
+                model.toggleRule(rule, enabled: !rule.enabled)
+            }
+            Divider()
+            Button("Delete…", role: .destructive) { onDelete(targets) }
+        } else if !targets.isEmpty {
+            Button("Enable") { model.setRulesEnabled(targets, true) }
+            Button("Disable") { model.setRulesEnabled(targets, false) }
+            Divider()
+            Button("Group in New Set…") { model.startNewRuleSet() }
+            Button("Duplicate \(targets.count) Rules") { targets.forEach { model.duplicateRule($0) } }
+            Button("Delete \(targets.count) Rules…", role: .destructive) { onDelete(targets) }
+        }
+    }
+
+    @ViewBuilder
+    private func setMembershipMenu(_ rule: Rule) -> some View {
+        let sets = model.folderRuleSets.filter { $0.set.id != rule.ruleSetId }
+        if !sets.isEmpty {
+            Menu("Move to Set") {
+                ForEach(sets) { link in
+                    Button(link.set.name) { model.moveRule(rule, intoSet: link.set.id) }
+                }
+            }
+        }
+        if rule.ruleSetId != nil {
+            Button("Remove from Set") { model.moveRule(rule, intoSet: nil) }
+        } else {
+            Button("Group in New Set…") { model.startNewRuleSet() }
+        }
     }
 }
 

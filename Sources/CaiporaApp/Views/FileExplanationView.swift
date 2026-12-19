@@ -79,7 +79,7 @@ struct FileExplanationView: View {
                     .font(.callout.weight(.semibold))
                 Spacer()
             }
-            Text(summary(rule.verdict))
+            Text(rule.blockedBySet.map { String(localized: "Kept out by the gate of the set “\($0)”. Gate conditions marked with ✗ failed:") } ?? summary(rule.verdict))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

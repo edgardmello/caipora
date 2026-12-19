@@ -140,6 +140,25 @@ struct RuleEditorView: View {
     private var editorForm: some View {
         ScrollViewReader { proxy in
         Form {
+            if let setId = rule.ruleSetId, let link = model.folderRuleSets.first(where: { $0.set.id == setId }) {
+                Section {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("In the set “\(link.set.name)”")
+                                .font(.callout.weight(.medium))
+                            Text(link.set.hasGate
+                                 ? String(localized: "This rule only sees files that pass the set's gate: \(RuleSetSummary.gate(link.set)). Its own conditions don't need to repeat that.")
+                                 : String(localized: "The set has no gate, so this rule sees every file the folder hands it."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } icon: {
+                        Image(systemName: "square.stack.3d.up")
+                            .foregroundStyle(CaiporaTheme.accent)
+                    }
+                }
+            }
             if let aiEdit {
                 Section {
                     AIEditNotice(
@@ -358,6 +377,8 @@ struct RuleEditorView: View {
                     }
                     .toggleStyle(.switch)
                     Spacer()
+                    ExplainRuleButton(rule: rule)
+                        .disabled(model.isTestingRule)
                     ReviewRuleButton(rule: rule) { edit, count, reviewId in
                         // A new review replaces one whose rule was never saved.
                         finishReview(.discarded)
@@ -790,7 +811,7 @@ private struct ScopeEditor: View {
 /// The conditions of one group as form rows. With a single group they sit
 /// directly in the Conditions section; with several, the body gives each
 /// group its own section and puts the all / any switch in its header.
-private struct ConditionGroupRows: View {
+struct ConditionGroupRows: View {
     @Binding var group: ConditionGroup
 
     var body: some View {
